@@ -1,46 +1,336 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/theme/app_theme.dart';
 
-/// Ports `MembershipFragment.kt` + `InAppPurchase.kt` + `PurchaseModel.kt`
-/// — gold/platinum plan cards, wired to the `in_app_purchase` package.
-class MembershipScreen extends StatelessWidget {
+class MembershipScreen extends StatefulWidget {
   const MembershipScreen({super.key});
+
+  @override
+  State<MembershipScreen> createState() => _MembershipScreenState();
+}
+
+class _MembershipScreenState extends State<MembershipScreen> {
+  bool _isMonthly = true;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bgDark,
-      appBar: AppBar(title: const Text('Membership')),
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
+      body: SafeArea(
+        child: Stack(
           children: [
-            _PlanCard(title: 'Gold', gradient: AppTheme.purpleGradient),
-            const SizedBox(height: 16),
-            _PlanCard(title: 'Platinum', gradient: AppTheme.blueGradient),
+            SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 24),
+                  _buildHeader(),
+                  const SizedBox(height: 32),
+                  _buildPlanToggle(),
+                  const SizedBox(height: 32),
+                  _buildPlanCards(),
+                  const SizedBox(height: 40),
+                  _buildBenefitsBar(),
+                  const SizedBox(height: 100), // Space for bottom nav
+                ],
+              ),
+            ),
+
+            // Notification FAB (Consistent with Home)
+            Positioned(
+              bottom: 100,
+              right: 20,
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                    color: AppColors.bgDark,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppColors.neonGold, width: 1.5),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.neonGold.withOpacity(0.2),
+                        blurRadius: 10,
+                      )
+                    ]),
+                child: const Icon(Icons.notifications_none_rounded,
+                    color: AppColors.neonGold, size: 28),
+              ),
+            ),
           ],
         ),
       ),
     );
   }
-}
 
-class _PlanCard extends StatelessWidget {
-  const _PlanCard({required this.title, required this.gradient});
-  final String title;
-  final Gradient gradient;
+  Widget _buildHeader() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        const Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Choose Your Plan',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 28,
+                fontWeight: FontWeight.bold,
+                fontFamily: 'MontserratSemiBold',
+              ),
+            ),
+            SizedBox(height: 4),
+            Text(
+              'Upgrade & Get Premium Benefits',
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
+            ),
+          ],
+        ),
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.05),
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(Icons.settings_outlined,
+              color: Colors.white, size: 24),
+        ),
+      ],
+    );
+  }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _buildPlanToggle() {
     return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(gradient: gradient, borderRadius: BorderRadius.circular(16)),
-      child: Text(
-        '$title Plan\nTODO: pricing + in_app_purchase wiring',
-        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 18),
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: AppColors.bgDarkCard,
+        borderRadius: BorderRadius.circular(16),
       ),
+      child: Row(
+        children: [
+          Expanded(
+              child: _buildToggleItem('Monthly Plan', _isMonthly,
+                  () => setState(() => _isMonthly = true))),
+          Expanded(
+              child: _buildToggleItem('Annual Plan', !_isMonthly,
+                  () => setState(() => _isMonthly = false))),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildToggleItem(String title, bool isSelected, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        height: 48,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.neonPurple : Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          title,
+          style: TextStyle(
+            color: isSelected ? Colors.white : AppColors.textSecondary,
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+            fontSize: 15,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPlanCards() {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Platinum Plan
+        Expanded(
+          child: _buildPlanCard(
+            title: '1 Month',
+            price: '₹999',
+            period: '/ Month',
+            subtext: 'Billed every month',
+            features: [
+              'Options Trading\nCalls',
+              'Personal Guidance',
+              'WhatsApp Support'
+            ],
+            themeColor: AppColors.neonPurple,
+            buttonText: 'Get\nPlatinum',
+            isMostPopular: true,
+          ),
+        ),
+        const SizedBox(width: 16),
+        // Gold Plan
+        Expanded(
+          child: _buildPlanCard(
+            title: '3 Months',
+            price: '₹1499',
+            period: '/ 3 Months',
+            subtext: '(₹499 / Month)',
+            features: ['Premium Tips', 'No Ads', 'Swing Picks'],
+            themeColor: AppColors.neonGold,
+            buttonText: 'Get Gold\nPlan',
+            isMostPopular: false,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPlanCard({
+    required String title,
+    required String price,
+    required String period,
+    required String subtext,
+    required List<String> features,
+    required Color themeColor,
+    required String buttonText,
+    bool isMostPopular = false,
+  }) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppColors.bgDarkCard.withOpacity(0.5),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: themeColor.withOpacity(0.4), width: 1.5),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Icon(Icons.workspace_premium, color: themeColor, size: 16),
+                  const SizedBox(width: 6),
+                  Text(
+                    title,
+                    style: TextStyle(
+                        color: themeColor,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 14),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                price,
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 32,
+                    fontWeight: FontWeight.bold),
+              ),
+              Text(
+                period,
+                style: const TextStyle(
+                    color: AppColors.textSecondary, fontSize: 13),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                subtext,
+                style:
+                    TextStyle(color: themeColor.withOpacity(0.6), fontSize: 11),
+              ),
+              const SizedBox(height: 20),
+              ...features.map((f) => Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.check, color: themeColor, size: 14),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            f,
+                            style: const TextStyle(
+                                color: Colors.white, fontSize: 12, height: 1.3),
+                          ),
+                        ),
+                      ],
+                    ),
+                  )),
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                decoration: BoxDecoration(
+                  color: AppColors.neonPurple,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  buttonText,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (isMostPopular)
+          Positioned(
+            top: -12,
+            left: 0,
+            right: 0,
+            child: Center(
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppColors.neonPurple,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Text(
+                  'Most Popular',
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildBenefitsBar() {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 10),
+      decoration: BoxDecoration(
+        color: AppColors.bgDarkCard,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white.withOpacity(0.05)),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceAround,
+        children: [
+          _buildBenefitItem(Icons.security_outlined, 'No Ads'),
+          _buildBenefitItem(Icons.track_changes_rounded, 'Accuracy'),
+          _buildBenefitItem(Icons.notifications_none_rounded, 'Premium'),
+          _buildBenefitItem(Icons.help_outline_rounded, 'Support'),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBenefitItem(IconData icon, String label) {
+    return Column(
+      children: [
+        Icon(icon, color: AppColors.textSecondary, size: 24),
+        const SizedBox(height: 8),
+        Text(
+          label,
+          style: const TextStyle(color: AppColors.textSecondary, fontSize: 11),
+        ),
+      ],
     );
   }
 }

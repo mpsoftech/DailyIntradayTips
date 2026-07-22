@@ -4,9 +4,6 @@ import 'package:go_router/go_router.dart';
 import '../../core/router/auth_state.dart';
 import '../../core/theme/app_colors.dart';
 
-/// Ports `ProfileFragment.kt`, `ProfileActivity.kt`, `MoreFragment.kt`,
-/// `RewardsFragment.kt`, `NotificationsActivity.kt` — settings, dark mode,
-/// rewards, notification prefs, and policy/terms webviews.
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
 
@@ -14,14 +11,408 @@ class ProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     return Scaffold(
       backgroundColor: AppColors.bgDark,
-      appBar: AppBar(title: const Text('Profile')),
-      body: Center(
-        child: ElevatedButton(
-          onPressed: () async {
-            await ref.read(authControllerProvider.notifier).logout();
-            if (context.mounted) context.go('/login');
-          },
-          child: const Text('Log out'),
+      body: SafeArea(
+        child: Stack(
+          children: [
+            SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Column(
+                children: [
+                  const SizedBox(height: 32),
+
+                  // Avatar & User Info
+                  _buildProfileHeader(),
+
+                  const SizedBox(height: 32),
+
+                  // Stats Row
+                  _buildStatsRow(),
+
+                  const SizedBox(height: 24),
+
+                  // Upgrade Banner
+                  _buildUpgradeBanner(),
+
+                  const SizedBox(height: 32),
+
+                  // Account Section
+                  _buildSectionHeader('ACCOUNT'),
+                  _buildAccountSection(),
+
+                  const SizedBox(height: 24),
+
+                  // Preferences Section
+                  _buildSectionHeader('PREFERENCES'),
+                  _buildPreferencesSection(),
+
+                  const SizedBox(height: 32),
+
+                  // Log Out Button
+                  _buildLogoutButton(context, ref),
+
+                  const SizedBox(height: 16),
+
+                  // Version Info
+                  const Text(
+                    'StockPro v1.8.7',
+                    style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+                  ),
+
+                  const SizedBox(height: 100), // Space for bottom nav
+                ],
+              ),
+            ),
+
+            // Notification FAB
+            Positioned(
+              bottom: 100,
+              right: 20,
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                    color: AppColors.bgDark,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppColors.neonGold, width: 1.5),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.neonGold.withOpacity(0.2),
+                        blurRadius: 10,
+                      )
+                    ]),
+                child: const Icon(Icons.notifications_none_rounded,
+                    color: AppColors.neonGold, size: 28),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProfileHeader() {
+    return Column(
+      children: [
+        Stack(
+          children: [
+            Container(
+              width: 100,
+              height: 100,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.neonGold, width: 3),
+                gradient: const LinearGradient(
+                  colors: [AppColors.neonPurple, Colors.deepPurple],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+              ),
+              alignment: Alignment.center,
+              child: const Text(
+                'G',
+                style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 40,
+                    fontWeight: FontWeight.bold),
+              ),
+            ),
+            Positioned(
+              bottom: 0,
+              right: 0,
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: const BoxDecoration(
+                  color: AppColors.neonGold,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.edit, color: Colors.black, size: 16),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        const Text(
+          'Guest User',
+          style: TextStyle(
+              color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          decoration: BoxDecoration(
+            color: Colors.orange,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.workspace_premium, color: Colors.white, size: 12),
+              SizedBox(width: 4),
+              Text(
+                'Free Plan',
+                style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          '0000000000',
+          style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStatsRow() {
+    return Row(
+      children: [
+        _buildStatCard('0', 'Coins', AppColors.neonGold),
+        const SizedBox(width: 12),
+        _buildStatCard('95%', 'Accuracy Seen', Colors.green),
+        const SizedBox(width: 12),
+        _buildStatCard('150+', 'Picks Followed', Colors.white),
+      ],
+    );
+  }
+
+  Widget _buildStatCard(String value, String label, Color valueColor) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        decoration: BoxDecoration(
+          color: AppColors.bgDarkCard,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.white.withOpacity(0.05)),
+        ),
+        child: Column(
+          children: [
+            Text(
+              value,
+              style: TextStyle(
+                  color: valueColor, fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              style:
+                  const TextStyle(color: AppColors.textSecondary, fontSize: 11),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildUpgradeBanner() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: AppColors.bgDarkCard,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white.withOpacity(0.05)),
+      ),
+      child: Row(
+        children: [
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Go Platinum',
+                  style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  'View Platinum options calls',
+                  style:
+                      TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+            decoration: BoxDecoration(
+              color: AppColors.neonPurple,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Text(
+              'Upgrade',
+              style:
+                  TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSectionHeader(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          title,
+          style: const TextStyle(
+              color: AppColors.textMuted,
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 1.2),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAccountSection() {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.bgDarkCard,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: Colors.white.withOpacity(0.05)),
+      ),
+      child: Column(
+        children: [
+          _buildProfileTile(
+            icon: Icons.person,
+            iconBg: Colors.deepPurple,
+            title: 'Personal Details',
+            subtitle: 'Name, phone, email',
+          ),
+          _buildDivider(),
+          _buildProfileTile(
+            icon: Icons.currency_rupee,
+            iconBg: Colors.teal.shade900,
+            iconColor: Colors.teal,
+            title: 'Payment History',
+            subtitle: 'Plans & transactions',
+          ),
+          _buildDivider(),
+          _buildProfileTile(
+            icon: Icons.account_balance_wallet_outlined,
+            iconBg: Colors.orange.withOpacity(0.1),
+            iconColor: Colors.orange,
+            title: 'My Wallet',
+            subtitle: 'Coins & rewards',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPreferencesSection() {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.bgDarkCard,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: Colors.white.withOpacity(0.05)),
+      ),
+      child: Column(
+        children: [
+          _buildProfileTile(
+            icon: Icons.notifications_none_rounded,
+            iconBg: Colors.blue.withOpacity(0.1),
+            iconColor: Colors.blue,
+            title: 'Notifications',
+            subtitle: 'Price alerts, picks',
+          ),
+          _buildDivider(),
+          _buildProfileTile(
+            icon: Icons.settings_outlined,
+            iconBg: Colors.red.withOpacity(0.1),
+            iconColor: Colors.red,
+            title: 'App Settings',
+            subtitle: 'Theme, language',
+          ),
+          _buildDivider(),
+          _buildProfileTile(
+            icon: Icons.help_outline_rounded,
+            iconBg: Colors.purple.withOpacity(0.1),
+            iconColor: Colors.purple,
+            title: 'Help & Support',
+            subtitle: 'FAQs, contact us',
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProfileTile({
+    required IconData icon,
+    required Color iconBg,
+    Color iconColor = Colors.white,
+    required String title,
+    required String subtitle,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: iconBg,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, color: iconColor, size: 20),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: const TextStyle(
+                      color: AppColors.textSecondary, fontSize: 12),
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right, color: AppColors.textMuted, size: 20),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDivider() {
+    return Divider(
+        height: 1, color: Colors.white.withOpacity(0.05), indent: 60);
+  }
+
+  Widget _buildLogoutButton(BuildContext context, WidgetRef ref) {
+    return InkWell(
+      onTap: () async {
+        await ref.read(authControllerProvider.notifier).logout();
+        if (context.mounted) context.go('/login');
+      },
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(vertical: 16),
+        decoration: BoxDecoration(
+          color: AppColors.bgDarkCard,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.red.withOpacity(0.2)),
+        ),
+        alignment: Alignment.center,
+        child: const Text(
+          'Log Out',
+          style: TextStyle(
+              color: AppColors.red, fontSize: 16, fontWeight: FontWeight.bold),
         ),
       ),
     );
