@@ -1,0 +1,71 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.buildlog/
+.history
+.svn/
+migrate.log
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# Flutter/Dart related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+__branding_temp
+build/
+
+# Android related
+**/android/**/generated/
+**/android/gradle/
+**/android/local.properties
+**/android/app/google-services.json
+**/android/app/src/main/res/values/google-services.xml
+*.jks
+*.keystore
+*.apk
+*.aab
+
+# iOS/macOS related
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/flutter_export_environment.sh
+**/ios/Flutter/App.framework
+**/ios/Flutter/App.podspec
+**/ios/Flutter/App.framework.dSYM
+**/ios/Flutter/Flutter.framework
+**/ios/Flutter/Flutter.podspec
+**/ios/ServiceDefinitions.json
+**/macos/Flutter/ephemeral/
+**/ios/Podfile.lock
+**/ios/Pods/
+**/ios/Runner.xcodeproj/project.xcworkspace
+**/ios/Runner.xcworkspace/
+**/macos/Runner.xcodeproj/project.xcworkspace
+**/macos/Runner.xcworkspace/
+**/Podfile.lock
+**/Pods/
+**/Runner.xcodeproj/project.xcworkspace
+**/Runner.xcworkspace/
+**/ios/.generated/
+**/macos/.generated/
+
+# Symbolication related
+app.*.symbols
+app.*.map.json
+
+# Exceptions to above rules
+!**/android/gradle-wrapper.properties
+!**/android/gradle.properties

@@ -1,0 +1,114 @@
+{
+  "project_info": {
+    "project_number": "110659028570",
+    "firebase_url": "https://dit-app-dad7d.firebaseio.com",
+    "project_id": "dit-app-dad7d",
+    "storage_bucket": "dit-app-dad7d.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:110659028570:android:ae28a90424f492fb42fa63",
+        "android_client_info": {
+          "package_name": "com.mpcreativesoftware.dit"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "110659028570-0p6qlabc2d76jq4tf249halgqde47muq.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.mpcreativesoftware.dit",
+            "certificate_hash": "e0f4dde353d56194433e5c6979f9c85b7e788ebc"
+          }
+        },
+        {
+          "client_id": "110659028570-fe2b5hurmn52t8s4i0oiqlu41c3892n5.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.mpcreativesoftware.dit",
+            "certificate_hash": "7a95b288aba7982bf94c092ef930becb74bbb9e0"
+          }
+        },
+        {
+          "client_id": "110659028570-gnh2oe976ejupd6pg3v9pt4cpm8n517e.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.mpcreativesoftware.dit",
+            "certificate_hash": "0e703e8cbcd4280735f1c7b7fed41b8c801f8038"
+          }
+        },
+        {
+          "client_id": "110659028570-son7aucdkmq0a4g3mtjhicecs95mnen6.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAXs7huljdTeoqbEKl3Eza_SjjRux_vMGc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "110659028570-son7aucdkmq0a4g3mtjhicecs95mnen6.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      },
+      "admob_app_id": "ca-app-pub-9671994797350264~1451798805"
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:110659028570:android:ae28a90424f492fb42fa63",
+        "android_client_info": {
+          "package_name": "com.mpcreativesoftware.dit.dev"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "110659028570-0p6qlabc2d76jq4tf249halgqde47muq.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.mpcreativesoftware.dit.dev",
+            "certificate_hash": "e0f4dde353d56194433e5c6979f9c85b7e788ebc"
+          }
+        },
+        {
+          "client_id": "110659028570-fe2b5hurmn52t8s4i0oiqlu41c3892n5.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.mpcreativesoftware.dit.dev",
+            "certificate_hash": "7a95b288aba7982bf94c092ef930becb74bbb9e0"
+          }
+        },
+        {
+          "client_id": "110659028570-gnh2oe976ejupd6pg3v9pt4cpm8n517e.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.mpcreativesoftware.dit.dev",
+            "certificate_hash": "0e703e8cbcd4280735f1c7b7fed41b8c801f8038"
+          }
+        },
+        {
+          "client_id": "110659028570-son7aucdkmq0a4g3mtjhicecs95mnen6.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAXs7huljdTeoqbEKl3Eza_SjjRux_vMGc"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      },
+      "admob_app_id": "ca-app-pub-9671994797350264~1451798805"
+    }
+  ],
+  "configuration_version": "1"
+}
