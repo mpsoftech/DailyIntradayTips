@@ -1,11 +1,20 @@
+import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/config/env_config.dart';
+import '../../core/network/api_client.dart';
 import '../../core/theme/app_colors.dart';
+import 'home_provider.dart';
+import '../../core/models/tip.dart';
+import '../../core/models/quote.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final homeState = ref.watch(homeProvider);
+
     return Scaffold(
       backgroundColor: AppColors.bgDark,
       body: SafeArea(
@@ -17,17 +26,73 @@ class HomeScreen extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: 16),
-                  _buildHeader(),
+                  _buildHeader(homeState.isMarketOpen),
                   const SizedBox(height: 24),
-                  _buildMarketSentimentCard(),
+                  _buildMarketSentimentCard(homeState.averageChange),
                   const SizedBox(height: 20),
-                  _buildIndicesRow(),
+                  _buildIndicesRow(homeState.nifty, homeState.bankNifty),
                   const SizedBox(height: 24),
                   _buildSectionHeader('Today\'s Top Picks',
                       icon: Icons.local_fire_department_rounded,
                       iconColor: Colors.orange),
                   const SizedBox(height: 12),
-                  _buildTopPickCard(),
+                  if (homeState.tips.isNotEmpty)
+                    _buildTopPickCard(
+                        homeState.tips.first, homeState.topPickQuote),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton(
+                          onPressed: () async {
+                            try {
+                              final snapshot =
+                                  await ApiClient.instance.ref('Tips').get();
+                              if (snapshot.exists) {
+                                print(
+                                    'Tips found in RTDB ${EnvConfig.firebaseRoot}/Tips!');
+                              } else {
+                                print(
+                                    'No data at RTDB ${EnvConfig.firebaseRoot}/Tips');
+                              }
+
+                              final fsSnapshot = await ApiClient.instance
+                                  .collection('Tips')
+                                  .get();
+                              print(
+                                  'Firestore Tips count: ${fsSnapshot.docs.length}');
+                            } catch (e) {
+                              print('Connection Error: $e');
+                            }
+                          },
+                          child: Text('Test Firebase'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.orange),
+                          onPressed: () async {
+                            try {
+                              await ref
+                                  .read(marketDataServiceProvider)
+                                  .migrateDataToFirestore();
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                    content: Text('Migration Successful!')),
+                              );
+                            } catch (e) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Migration Failed: $e')),
+                              );
+                            }
+                          },
+                          child: const Text('Move to FS'),
+                        ),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 24),
                   _buildSectionHeader('My Watchlist',
                       icon: Icons.star_rounded,
@@ -66,7 +131,7 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildHeader() {
+  Widget _buildHeader(bool isMarketOpen) {
     return Row(
       children: [
         Container(
@@ -112,10 +177,12 @@ class HomeScreen extends StatelessWidget {
         _buildHeaderIcon(Icons.workspace_premium,
             iconColor: AppColors.neonGold),
         const SizedBox(width: 12),
-        const Text(
-          'Market Closed',
+        Text(
+          isMarketOpen ? 'Market Open' : 'Market Closed',
           style: TextStyle(
-              color: AppColors.red, fontSize: 12, fontWeight: FontWeight.w500),
+              color: isMarketOpen ? Colors.green : AppColors.red,
+              fontSize: 12,
+              fontWeight: FontWeight.w500),
         ),
       ],
     );
@@ -132,17 +199,28 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildMarketSentimentCard() {
+  Widget _buildMarketSentimentCard(double avgChange) {
+    final bool isBullish = avgChange >= 0;
+    final int scoreValue = (avgChange.abs() * 100).toInt().clamp(0, 99);
+
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [Colors.red.withOpacity(0.2), Colors.black.withOpacity(0.3)],
+          colors: [
+            isBullish
+                ? Colors.green.withOpacity(0.2)
+                : Colors.red.withOpacity(0.2),
+            Colors.black.withOpacity(0.3)
+          ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.red.withOpacity(0.2)),
+        border: Border.all(
+            color: isBullish
+                ? Colors.green.withOpacity(0.2)
+                : Colors.red.withOpacity(0.2)),
       ),
       child: Row(
         children: [
@@ -150,9 +228,11 @@ class HomeScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Market is Bearish\nToday',
-                  style: TextStyle(
+                Text(
+                  isBullish
+                      ? 'Market is Bullish\nToday'
+                      : 'Market is Bearish\nToday',
+                  style: const TextStyle(
                       color: Colors.white,
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
@@ -160,34 +240,40 @@ class HomeScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Be cautious with your trades.',
+                  isBullish
+                      ? 'Opportunity is everywhere!'
+                      : 'Be cautious with your trades.',
                   style: TextStyle(
                       color: Colors.white.withOpacity(0.6), fontSize: 13),
                 ),
               ],
             ),
           ),
-          const Icon(Icons.arrow_drop_down, color: Colors.white24, size: 40),
+          Icon(isBullish ? Icons.arrow_drop_up : Icons.arrow_drop_down,
+              color: Colors.white24, size: 40),
           const SizedBox(width: 12),
           Container(
             width: 64,
             height: 64,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(color: Colors.red.withOpacity(0.5), width: 4),
+              border: Border.all(
+                  color:
+                      (isBullish ? Colors.green : Colors.red).withOpacity(0.5),
+                  width: 4),
             ),
             alignment: Alignment.center,
-            child: const Column(
+            child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text('97',
-                    style: TextStyle(
+                Text('$scoreValue',
+                    style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.bold,
                         fontSize: 18)),
-                Text('Bearish\nScore',
+                Text(isBullish ? 'Bullish\nScore' : 'Bearish\nScore',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: Colors.white, fontSize: 8)),
+                    style: const TextStyle(color: Colors.white, fontSize: 8)),
               ],
             ),
           )
@@ -196,21 +282,20 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildIndicesRow() {
+  Widget _buildIndicesRow(Quote nifty, Quote bankNifty) {
     return Row(
       children: [
-        Expanded(
-            child:
-                _buildIndexCard('NIFTY 50', '₹23,996.25', '-191.45 (-0.79%)')),
+        Expanded(child: _buildIndexCard('NIFTY 50', nifty)),
         const SizedBox(width: 12),
-        Expanded(
-            child: _buildIndexCard(
-                'BANK NIFTY', '₹57,126.80', '-708.55 (-1.23%)')),
+        Expanded(child: _buildIndexCard('BANK NIFTY', bankNifty)),
       ],
     );
   }
 
-  Widget _buildIndexCard(String title, String value, String change) {
+  Widget _buildIndexCard(String title, Quote quote) {
+    final bool isUp = quote.change >= 0;
+    final color = isUp ? Colors.green : Colors.red;
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -225,7 +310,7 @@ class HomeScreen extends StatelessWidget {
               style: const TextStyle(
                   color: AppColors.textSecondary, fontSize: 12)),
           const SizedBox(height: 8),
-          Text(value,
+          Text('₹${quote.currentPrice.toStringAsFixed(2)}',
               style: const TextStyle(
                   color: Colors.white,
                   fontSize: 16,
@@ -233,9 +318,14 @@ class HomeScreen extends StatelessWidget {
           const SizedBox(height: 4),
           Row(
             children: [
-              const Icon(Icons.chevron_right, color: Colors.red, size: 14),
-              Text(change,
-                  style: const TextStyle(color: Colors.red, fontSize: 11)),
+              Icon(isUp ? Icons.arrow_drop_up : Icons.arrow_drop_down,
+                  color: color, size: 14),
+              Expanded(
+                child: Text(
+                    '${quote.change.toStringAsFixed(2)} (${quote.percentChange.toStringAsFixed(2)}%)',
+                    style: TextStyle(color: color, fontSize: 11),
+                    overflow: TextOverflow.ellipsis),
+              ),
             ],
           ),
         ],
@@ -271,7 +361,15 @@ class HomeScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildTopPickCard() {
+  Widget _buildTopPickCard(Tip tip, Quote? quote) {
+    final double entry =
+        double.tryParse(tip.buyPrice.replaceAll('₹', '').trim()) ?? 0.0;
+    final double current = quote?.currentPrice ?? 0.0;
+    final bool isProfit = current >= entry;
+    final String roi = entry > 0 && current > 0
+        ? '${((current - entry) / entry * 100).toStringAsFixed(2)}%'
+        : '0.00%';
+
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -312,8 +410,8 @@ class HomeScreen extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              const Text('HCC',
-                  style: TextStyle(
+              Text(tip.company,
+                  style: const TextStyle(
                       color: Colors.white,
                       fontSize: 24,
                       fontWeight: FontWeight.bold)),
@@ -324,8 +422,8 @@ class HomeScreen extends StatelessWidget {
                   color: Colors.green.withOpacity(0.2),
                   borderRadius: BorderRadius.circular(4),
                 ),
-                child: const Text('BUY',
-                    style: TextStyle(
+                child: Text(tip.bs,
+                    style: const TextStyle(
                         color: Colors.green,
                         fontSize: 10,
                         fontWeight: FontWeight.bold)),
@@ -335,7 +433,7 @@ class HomeScreen extends StatelessWidget {
               SizedBox(
                 width: 80,
                 height: 40,
-                child: CustomPaint(painter: _SparklinePainter()),
+                child: CustomPaint(painter: _SparklinePainter(isProfit)),
               ),
             ],
           ),
@@ -343,10 +441,12 @@ class HomeScreen extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildPickDetail('Entry', '₹20'),
-              _buildPickDetail('Target', '₹23'),
-              _buildPickDetail('SL', '₹18'),
-              _buildPickDetail('ROI', '+10.30%', valueColor: Colors.green),
+              _buildPickDetail('Entry', '₹${tip.buyPrice}'),
+              _buildPickDetail(
+                  'Target', tip.price.isNotEmpty ? '₹${tip.price.first}' : '-'),
+              _buildPickDetail('SL', tip.stopLoss ?? '₹${tip.sellRate}'),
+              _buildPickDetail('ROI', (isProfit ? '+' : '') + roi,
+                  valueColor: isProfit ? Colors.green : Colors.red),
             ],
           ),
           const SizedBox(height: 16),
@@ -424,20 +524,32 @@ class HomeScreen extends StatelessWidget {
 }
 
 class _SparklinePainter extends CustomPainter {
+  final bool isProfit;
+  _SparklinePainter(this.isProfit);
+
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Colors.green
+      ..color = isProfit ? Colors.green : Colors.red
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2;
 
     final path = Path();
-    path.moveTo(0, size.height * 0.8);
-    path.lineTo(size.width * 0.2, size.height * 0.6);
-    path.lineTo(size.width * 0.4, size.height * 0.9);
-    path.lineTo(size.width * 0.6, size.height * 0.4);
-    path.lineTo(size.width * 0.8, size.height * 0.5);
-    path.lineTo(size.width, size.height * 0.2);
+    if (isProfit) {
+      path.moveTo(0, size.height * 0.8);
+      path.lineTo(size.width * 0.2, size.height * 0.6);
+      path.lineTo(size.width * 0.4, size.height * 0.9);
+      path.lineTo(size.width * 0.6, size.height * 0.4);
+      path.lineTo(size.width * 0.8, size.height * 0.5);
+      path.lineTo(size.width, size.height * 0.2);
+    } else {
+      path.moveTo(0, size.height * 0.2);
+      path.lineTo(size.width * 0.2, size.height * 0.4);
+      path.lineTo(size.width * 0.4, size.height * 0.1);
+      path.lineTo(size.width * 0.6, size.height * 0.6);
+      path.lineTo(size.width * 0.8, size.height * 0.5);
+      path.lineTo(size.width, size.height * 0.8);
+    }
 
     canvas.drawPath(path, paint);
   }

@@ -1,18 +1,11 @@
+import 'package:flutter/foundation.dart';
+
 /// Central place for environment-provided config.
-///
-/// IMPORTANT: none of these are hardcoded here. The original Android app
-/// had the Dhan access token, Angel Broking password, and API keys
-/// hardcoded in `Constants.kt` in plaintext — do NOT carry that pattern
-/// over. Instead pass real values at build/run time, e.g.:
-///
-///   flutter run \
-///     --dart-define=DHAN_ACCESS_TOKEN=xxx \
-///     --dart-define=SERVER_BASE_URL=https://dailyintradaytips.in
-///
-/// or better: load them from a secrets manager / Firebase Remote Config
-/// for anything that can rotate without a redeploy.
 class EnvConfig {
   EnvConfig._();
+
+  /// Automatically switches between 'Dev' and 'Live' based on build mode.
+  static String get firebaseRoot => kDebugMode ? 'Dev' : 'Live';
 
   static const serverBaseUrl = String.fromEnvironment(
     'SERVER_BASE_URL',

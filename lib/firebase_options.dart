@@ -1,0 +1,51 @@
+import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, kIsWeb, TargetPlatform;
+
+class DefaultFirebaseOptions {
+  static FirebaseOptions get currentPlatform {
+    if (kIsWeb) {
+      throw UnsupportedError(
+        'DefaultFirebaseOptions have not been configured for web - '
+        'you can re-run the FlutterFire CLI to generate a target specific configuration.',
+      );
+    }
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.android:
+        return android;
+      case TargetPlatform.iOS:
+        throw UnsupportedError(
+          'DefaultFirebaseOptions have not been configured for ios - '
+          'you can re-run the FlutterFire CLI to generate a target specific configuration.',
+        );
+      case TargetPlatform.macOS:
+        throw UnsupportedError(
+          'DefaultFirebaseOptions have not been configured for macos - '
+          'you can re-run the FlutterFire CLI to generate a target specific configuration.',
+        );
+      case TargetPlatform.windows:
+        throw UnsupportedError(
+          'DefaultFirebaseOptions have not been configured for windows - '
+          'you can re-run the FlutterFire CLI to generate a target specific configuration.',
+        );
+      case TargetPlatform.linux:
+        throw UnsupportedError(
+          'DefaultFirebaseOptions have not been configured for linux - '
+          'you can re-run the FlutterFire CLI to generate a target specific configuration.',
+        );
+      default:
+        throw UnsupportedError(
+          'DefaultFirebaseOptions are not supported for this platform.',
+        );
+    }
+  }
+
+  static const FirebaseOptions android = FirebaseOptions(
+    apiKey: 'AIzaSyAXs7huljdTeoqbEKl3Eza_SjjRux_vMGc',
+    appId: '1:110659028570:android:ae28a90424f492fb42fa63',
+    messagingSenderId: '110659028570',
+    projectId: 'dit-app-dad7d',
+    databaseURL: 'https://dit-app-dad7d.firebaseio.com',
+    storageBucket: 'dit-app-dad7d.appspot.com',
+  );
+}

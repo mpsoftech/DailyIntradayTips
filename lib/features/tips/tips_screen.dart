@@ -1,14 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/models/quote.dart';
 import '../../core/theme/app_colors.dart';
+import '../home/home_provider.dart';
+import '../../core/models/tip.dart';
+import '../../core/router/auth_state.dart';
+import '../../core/network/api_client.dart';
 
-class TipsScreen extends StatefulWidget {
+class TipsScreen extends ConsumerStatefulWidget {
   const TipsScreen({super.key});
 
   @override
-  State<TipsScreen> createState() => _TipsScreenState();
+  ConsumerState<TipsScreen> createState() => _TipsScreenState();
 }
 
-class _TipsScreenState extends State<TipsScreen> {
+class _TipsScreenState extends ConsumerState<TipsScreen> {
   String _selectedCategory = 'All';
   final List<String> _categories = [
     'All',
@@ -20,8 +26,28 @@ class _TipsScreenState extends State<TipsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final homeState = ref.watch(homeProvider);
+    final authState = ref.watch(authControllerProvider);
+    final allTips = homeState.tips;
+
+    // Filter tips based on selected category
+    final tips = _selectedCategory == 'All'
+        ? allTips
+        : allTips.where((tip) => tip.category == _selectedCategory).toList();
+
     return Scaffold(
       backgroundColor: AppColors.bgDark,
+      floatingActionButton: authState.isAdmin
+          ? Padding(
+              padding: const EdgeInsets.only(
+                  bottom: 90), // Offset from custom nav bar
+              child: FloatingActionButton(
+                onPressed: () => _showAddTipDialog(context),
+                backgroundColor: AppColors.neonPurple,
+                child: const Icon(Icons.add, color: Colors.white),
+              ),
+            )
+          : null,
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -63,7 +89,7 @@ class _TipsScreenState extends State<TipsScreen> {
                         border: Border.all(
                           color: isSelected
                               ? AppColors.neonPurple
-                              : Colors.white.withOpacity(0.05),
+                              : Colors.white.withValues(alpha: 0.05),
                         ),
                       ),
                       child: Text(
@@ -86,45 +112,274 @@ class _TipsScreenState extends State<TipsScreen> {
             const SizedBox(height: 20),
 
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: tips.isEmpty
+                  ? const Center(child: CircularProgressIndicator())
+                  : ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(
+                          20, 0, 20, 120), // Added bottom padding
+                      itemCount: tips.length + 2, // Banner + Tips + Ad
+                      separatorBuilder: (context, index) =>
+                          const SizedBox(height: 24),
+                      itemBuilder: (context, index) {
+                        if (index == 0) return _buildMembershipBanner();
+
+                        // Insert Ad at index 2
+                        if (index == 2) return _buildAdPlaceholder();
+
+                        final tipIndex = index > 2 ? index - 2 : index - 1;
+                        if (tipIndex >= tips.length)
+                          return const SizedBox(height: 80);
+
+                        final tip = tips[tipIndex];
+                        final quote = homeState.quotes[tip.company];
+                        return _buildTipCard(
+                          tip: tip,
+                          quote: quote,
+                          isAdmin: authState.isAdmin,
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showAddTipDialog(BuildContext context, {Tip? existingTip}) {
+    final companyController =
+        TextEditingController(text: existingTip?.company ?? '');
+    final bsController = TextEditingController(text: existingTip?.bs ?? 'BUY');
+    final buyPriceController =
+        TextEditingController(text: existingTip?.buyPrice ?? '');
+    final targetController = TextEditingController(
+        text: existingTip?.price.isNotEmpty == true
+            ? existingTip!.price.first
+            : '');
+    final stopLossController =
+        TextEditingController(text: existingTip?.stopLoss ?? '');
+    String selectedCategoryInDialog = existingTip?.category ?? 'Intraday';
+
+    showDialog(
+      context: context,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          backgroundColor: AppColors.bgDarkCard,
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+          title: Text(existingTip == null ? 'Add New Tip' : 'Edit Tip',
+              style: const TextStyle(
+                  color: Colors.white, fontWeight: FontWeight.bold)),
+          content: SizedBox(
+            width: MediaQuery.of(context).size.width * 0.9,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  // Membership Banner
-                  _buildMembershipBanner(),
-                  const SizedBox(height: 24),
-
-                  // Tip Card
-                  _buildTipCard(
-                    symbol: 'HCC',
-                    entry: '₹20',
-                    target: '₹23',
-                    sl: '₹18',
-                    roi: '+10.30%',
-                    timestamp: '11:35 AM - 19/Jul/2026',
+                  _buildDialogField(
+                    controller: companyController,
+                    label: 'Company Symbol',
+                    hint: 'e.g. RELIANCE',
+                    enabled: existingTip == null,
                   ),
+                  const SizedBox(height: 16),
 
-                  const SizedBox(height: 24),
-
-                  // Ad Placeholder
-                  _buildAdPlaceholder(),
-
-                  const SizedBox(height: 24),
-
-                  // Second Tip Card
-                  _buildTipCard(
-                    symbol: 'test',
-                    entry: '₹100',
-                    target: '₹120',
-                    sl: '₹90',
-                    roi: '+20.00%',
-                    timestamp: '12:00 PM - 19/Jul/2026',
+                  // Category Dropdown
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.05),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.1)),
+                    ),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String>(
+                        value: selectedCategoryInDialog,
+                        dropdownColor: AppColors.bgDarkCard,
+                        isExpanded: true,
+                        icon: const Icon(Icons.keyboard_arrow_down,
+                            color: AppColors.textSecondary),
+                        items: _categories
+                            .where((c) => c != 'All')
+                            .map((String value) {
+                          return DropdownMenuItem<String>(
+                            value: value,
+                            child: Text(value,
+                                style: const TextStyle(
+                                    color: Colors.white, fontSize: 14)),
+                          );
+                        }).toList(),
+                        onChanged: (newValue) {
+                          setDialogState(() {
+                            selectedCategoryInDialog = newValue!;
+                          });
+                        },
+                      ),
+                    ),
                   ),
+                  const SizedBox(height: 16),
 
-                  const SizedBox(height: 100), // Space for bottom nav
+                  _buildDialogField(
+                    controller: bsController,
+                    label: 'Action',
+                    hint: 'BUY or SELL',
+                  ),
+                  const SizedBox(height: 16),
+                  _buildDialogField(
+                    controller: buyPriceController,
+                    label: 'Entry Price',
+                    hint: 'e.g. 2450',
+                    keyboardType: TextInputType.number,
+                  ),
+                  const SizedBox(height: 16),
+                  _buildDialogField(
+                    controller: targetController,
+                    label: 'Target Price',
+                    hint: 'e.g. 2500',
+                    keyboardType: TextInputType.number,
+                  ),
+                  const SizedBox(height: 16),
+                  _buildDialogField(
+                    controller: stopLossController,
+                    label: 'Stop Loss',
+                    hint: 'e.g. 2400',
+                    keyboardType: TextInputType.number,
+                  ),
                 ],
               ),
             ),
+          ),
+          actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel',
+                  style: TextStyle(color: AppColors.textSecondary)),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.neonPurple,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12)),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+              ),
+              onPressed: () async {
+                if (companyController.text.isEmpty) return;
+
+                final tipData = {
+                  'company': companyController.text.toUpperCase(),
+                  'bs': bsController.text.toUpperCase(),
+                  'buyPrice': buyPriceController.text,
+                  'price': [targetController.text],
+                  'stopLoss': stopLossController.text,
+                  'sellRate': stopLossController.text,
+                  'category': selectedCategoryInDialog,
+                  'time': existingTip?.time ??
+                      DateTime.now().toString().substring(11, 16),
+                };
+
+                try {
+                  final symbol = companyController.text.toUpperCase();
+                  // Save to Firestore
+                  await ApiClient.instance
+                      .collection('Tips')
+                      .doc(symbol)
+                      .set(tipData);
+
+                  // Also save to RTDB
+                  await ApiClient.instance.ref('Tips/$symbol').set(tipData);
+
+                  if (context.mounted) Navigator.pop(context);
+                } catch (e) {
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Error: $e')),
+                    );
+                  }
+                }
+              },
+              child: Text(existingTip == null ? 'Add Tip' : 'Update Tip'),
+            ),
           ],
+        ),
+      ),
+    );
+  }
+
+  void _confirmDelete(BuildContext context, String symbol) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppColors.bgDarkCard,
+        title: const Text('Delete Tip', style: TextStyle(color: Colors.white)),
+        content: Text('Are you sure you want to delete the tip for $symbol?',
+            style: const TextStyle(color: AppColors.textSecondary)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () async {
+              try {
+                await ApiClient.instance
+                    .collection('Tips')
+                    .doc(symbol)
+                    .delete();
+                await ApiClient.instance.ref('Tips/$symbol').remove();
+                if (context.mounted) Navigator.pop(context);
+              } catch (e) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Delete Error: $e')),
+                  );
+                }
+              }
+            },
+            child: const Text('Delete', style: TextStyle(color: AppColors.red)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDialogField({
+    required TextEditingController controller,
+    required String label,
+    required String hint,
+    bool enabled = true,
+    TextInputType keyboardType = TextInputType.text,
+  }) {
+    return TextField(
+      controller: controller,
+      enabled: enabled,
+      keyboardType: keyboardType,
+      style: const TextStyle(color: Colors.white, fontSize: 14),
+      decoration: InputDecoration(
+        labelText: label,
+        hintText: hint,
+        labelStyle:
+            const TextStyle(color: AppColors.textSecondary, fontSize: 13),
+        hintStyle:
+            TextStyle(color: Colors.white.withOpacity(0.2), fontSize: 13),
+        filled: true,
+        fillColor: Colors.white.withOpacity(0.05),
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.white.withOpacity(0.1)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: const BorderSide(color: AppColors.neonPurple, width: 1.5),
+        ),
+        disabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide(color: Colors.white.withOpacity(0.05)),
         ),
       ),
     );
@@ -170,19 +425,24 @@ class _TipsScreenState extends State<TipsScreen> {
   }
 
   Widget _buildTipCard({
-    required String symbol,
-    required String entry,
-    required String target,
-    required String sl,
-    required String roi,
-    required String timestamp,
+    required Tip tip,
+    Quote? quote,
+    bool isAdmin = false,
   }) {
+    final double entry =
+        double.tryParse(tip.buyPrice.replaceAll('₹', '').trim()) ?? 0.0;
+    final double current = quote?.currentPrice ?? 0.0;
+    final bool isProfit = current >= entry;
+    final String roi = entry > 0 && current > 0
+        ? '${((current - entry) / entry * 100).toStringAsFixed(2)}%'
+        : '0.00%';
+
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: AppColors.bgDarkCard,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white.withOpacity(0.05)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
       ),
       child: Column(
         children: [
@@ -194,30 +454,43 @@ class _TipsScreenState extends State<TipsScreen> {
               const Text('Premium Pick',
                   style: TextStyle(color: AppColors.neonGold, fontSize: 12)),
               const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.green.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.green.withOpacity(0.2)),
+              if (isAdmin) ...[
+                IconButton(
+                  icon: const Icon(Icons.edit, color: Colors.blue, size: 20),
+                  onPressed: () => _showAddTipDialog(context, existingTip: tip),
                 ),
-                child: const Row(
-                  children: [
-                    Text('High Confidence',
-                        style: TextStyle(color: Colors.green, fontSize: 10)),
-                    SizedBox(width: 4),
-                    Icon(Icons.check_circle_outline,
-                        color: Colors.green, size: 12),
-                  ],
+                IconButton(
+                  icon:
+                      const Icon(Icons.delete, color: AppColors.red, size: 20),
+                  onPressed: () => _confirmDelete(context, tip.company),
                 ),
-              ),
+              ] else
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.green.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8),
+                    border:
+                        Border.all(color: Colors.green.withValues(alpha: 0.2)),
+                  ),
+                  child: const Row(
+                    children: [
+                      Text('High Confidence',
+                          style: TextStyle(color: Colors.green, fontSize: 10)),
+                      SizedBox(width: 4),
+                      Icon(Icons.check_circle_outline,
+                          color: Colors.green, size: 12),
+                    ],
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 16),
           Row(
             children: [
               Text(
-                symbol,
+                tip.company,
                 style: const TextStyle(
                     color: Colors.white,
                     fontSize: 24,
@@ -227,11 +500,11 @@ class _TipsScreenState extends State<TipsScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: Colors.green.withOpacity(0.2),
+                  color: Colors.green.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(4),
                 ),
-                child: const Text('BUY',
-                    style: TextStyle(
+                child: Text(tip.bs,
+                    style: const TextStyle(
                         color: Colors.green,
                         fontSize: 10,
                         fontWeight: FontWeight.bold)),
@@ -240,7 +513,8 @@ class _TipsScreenState extends State<TipsScreen> {
               SizedBox(
                 width: 80,
                 height: 40,
-                child: CustomPaint(painter: _SparklinePainter()),
+                child:
+                    CustomPaint(painter: _SparklinePainter(isProfit: isProfit)),
               ),
             ],
           ),
@@ -248,10 +522,13 @@ class _TipsScreenState extends State<TipsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              _buildPickDetail('Entry', entry),
-              _buildPickDetail('Target', target, showCheck: true),
-              _buildPickDetail('SL', sl),
-              _buildPickDetail('ROI', roi, valueColor: Colors.green),
+              _buildPickDetail('Entry', '₹${tip.buyPrice}'),
+              _buildPickDetail(
+                  'Target', tip.price.isNotEmpty ? '₹${tip.price.first}' : '-',
+                  showCheck: true),
+              _buildPickDetail('SL', tip.stopLoss ?? '₹${tip.sellRate}'),
+              _buildPickDetail('ROI', (isProfit ? '+' : '') + roi,
+                  valueColor: isProfit ? Colors.green : Colors.red),
             ],
           ),
           const SizedBox(height: 20),
@@ -264,7 +541,7 @@ class _TipsScreenState extends State<TipsScreen> {
                   style:
                       TextStyle(color: AppColors.textSecondary, fontSize: 12)),
               const Spacer(),
-              Text(timestamp,
+              Text(tip.time ?? 'Today',
                   style: const TextStyle(
                       color: AppColors.textSecondary, fontSize: 11)),
             ],
@@ -309,15 +586,15 @@ class _TipsScreenState extends State<TipsScreen> {
       ),
       child: Column(
         children: [
-          Row(
+          const Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              const Icon(Icons.info_outline, color: Colors.blue, size: 14),
-              const Icon(Icons.more_vert, color: Colors.blue, size: 14),
+              Icon(Icons.info_outline, color: Colors.blue, size: 14),
+              Icon(Icons.more_vert, color: Colors.blue, size: 14),
             ],
           ),
           Image.network(
-            'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR6A5N_H-4-J6bK-vjZ_Vp0hB-v_9uL4p9uLw&s', // Placeholder for the Elliott Wave image
+            'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR6A5N_H-4-J6bK-vjZ_Vp0hB-v_9uL4p9uLw&s',
             height: 180,
             fit: BoxFit.contain,
             errorBuilder: (context, error, stackTrace) => Container(
@@ -375,20 +652,32 @@ class _TipsScreenState extends State<TipsScreen> {
 }
 
 class _SparklinePainter extends CustomPainter {
+  final bool isProfit;
+  _SparklinePainter({this.isProfit = true});
+
   @override
   void paint(Canvas canvas, Size size) {
     final paint = Paint()
-      ..color = Colors.green
+      ..color = isProfit ? Colors.green : Colors.red
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2;
 
     final path = Path();
-    path.moveTo(0, size.height * 0.8);
-    path.lineTo(size.width * 0.2, size.height * 0.6);
-    path.lineTo(size.width * 0.4, size.height * 0.9);
-    path.lineTo(size.width * 0.6, size.height * 0.4);
-    path.lineTo(size.width * 0.8, size.height * 0.5);
-    path.lineTo(size.width, size.height * 0.2);
+    if (isProfit) {
+      path.moveTo(0, size.height * 0.8);
+      path.lineTo(size.width * 0.2, size.height * 0.6);
+      path.lineTo(size.width * 0.4, size.height * 0.9);
+      path.lineTo(size.width * 0.6, size.height * 0.4);
+      path.lineTo(size.width * 0.8, size.height * 0.5);
+      path.lineTo(size.width, size.height * 0.2);
+    } else {
+      path.moveTo(0, size.height * 0.2);
+      path.lineTo(size.width * 0.2, size.height * 0.4);
+      path.lineTo(size.width * 0.4, size.height * 0.1);
+      path.lineTo(size.width * 0.6, size.height * 0.6);
+      path.lineTo(size.width * 0.8, size.height * 0.5);
+      path.lineTo(size.width, size.height * 0.8);
+    }
 
     canvas.drawPath(path, paint);
   }

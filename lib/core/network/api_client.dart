@@ -1,4 +1,7 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dio/dio.dart';
+import 'package:firebase_database/firebase_database.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import '../config/env_config.dart';
 
 /// Ports `ApiClient.kt` / `NetworkModule.kt` (OkHttp + Retrofit + logging
@@ -19,12 +22,31 @@ class ApiClient {
     _dio.interceptors.add(
       LogInterceptor(requestBody: true, responseBody: true),
     );
+    _db = FirebaseDatabase.instance;
+    _firestore = FirebaseFirestore.instance;
   }
 
   static final ApiClient instance = ApiClient._internal();
   late final Dio _dio;
+  late final FirebaseDatabase _db;
+  late final FirebaseFirestore _firestore;
 
   Dio get dio => _dio;
+  FirebaseDatabase get db => _db;
+  FirebaseFirestore get firestore => _firestore;
+
+  // Firebase Realtime Database Helpers
+  DatabaseReference get rootRef => _db.ref(EnvConfig.firebaseRoot);
+  DatabaseReference ref(String path) =>
+      _db.ref('${EnvConfig.firebaseRoot}/$path');
+
+  // Firestore Helpers
+  CollectionReference collection(String path) => _firestore
+      .collection(EnvConfig.firebaseRoot)
+      .doc('Data')
+      .collection(path);
+  DocumentReference doc(String path) =>
+      _firestore.doc('${EnvConfig.firebaseRoot}/Data/$path');
 
   // Auth
   Future<Response> loginUser(Map<String, dynamic> body) =>
@@ -32,6 +54,10 @@ class ApiClient {
 
   // Home / Tips
   Future<Response> getTips() => _dio.get('/Tips');
+
+  // Realtime Tips from Firebase (Auto switches Live/Dev)
+  Stream<DatabaseEvent> getTipsStream() => ref('Tips').onValue;
+
   Future<Response> getAppNews() => _dio.get('/AppNews');
   Future<Response> getTipsDate() => _dio.get('/TipsDate');
 
@@ -48,8 +74,43 @@ class ApiClient {
   Future<Response> postPurchase(Map<String, dynamic> body) =>
       _dio.post('/Purchase', data: body);
 
-  // Misc
-  Future<Response> getButton() => _dio.get('/Button');
+  // Trust Box / Special Tips Chat
+  Stream<List<Map<String, dynamic>>> getTrustBoxStream() {
+    return collection('TrustBox')
+        .orderBy('date', descending: true)
+        .snapshots()
+        .map((snapshot) => snapshot.docs
+            .map((doc) => doc.data() as Map<String, dynamic>)
+            .toList());
+  }
+
+  Future<void> saveTrustBoxItem(Map<String, dynamic> item) async {
+    final id = item['id'];
+    // Save to Firestore
+    await collection('TrustBox').doc(id).set(item);
+    // Sync to Realtime Database
+    await ref('SpecialTipsChat/$id').set(item);
+  }
+
+  Future<void> deleteTrustBoxItem(String id, String? imageUrl) async {
+    // 1. Delete from Firestore
+    await collection('TrustBox').doc(id).delete();
+
+    // 2. Delete from RTDB
+    await ref('SpecialTipsChat/$id').remove();
+
+    // 3. Delete from Storage if image exists
+    if (imageUrl != null && imageUrl.isNotEmpty) {
+      try {
+        final storageRef = FirebaseStorage.instance.refFromURL(imageUrl);
+        await storageRef.delete();
+      } catch (e) {
+        // Log error but don't fail the whole operation if storage delete fails
+        print('Error deleting image from storage: $e');
+      }
+    }
+  }
+
   Future<Response> postViews(Map<String, dynamic> body) =>
       _dio.post('/Views', data: body);
   Future<Response> getSpecialTipsViews() => _dio.get('/SpecialTipsViews');

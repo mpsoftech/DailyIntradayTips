@@ -32,12 +32,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
       GoRoute(
         path: '/otp',
-        builder: (_, state) => OtpScreen(
-          phoneNumber: state.extra as String? ?? '',
-        ),
+        builder: (_, state) {
+          final data = state.extra as Map<String, dynamic>? ?? {};
+          return OtpScreen(
+            phoneNumber: data['phone'] ?? '',
+            name: data['name'] ?? '',
+            verificationId: data['verificationId'] ?? '',
+          );
+        },
       ),
       GoRoute(path: '/home', builder: (_, __) => const HomeShell()),
-      GoRoute(path: '/admin', builder: (_, __) => const AdminHomeScreen()),
+      GoRoute(path: '/admin', builder: (_, __) => const HomeShell()),
     ],
   );
 });

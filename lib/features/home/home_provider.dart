@@ -1,0 +1,133 @@
+import 'dart:async';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/models/quote.dart';
+import '../../core/models/tip.dart';
+import '../../core/network/market_data_service.dart';
+
+class HomeState {
+  final Quote nifty;
+  final Quote bankNifty;
+  final Quote sensex;
+  final List<Tip> tips;
+  final bool isMarketOpen;
+  final Map<String, Quote> quotes; // Map of symbol -> Quote
+
+  HomeState({
+    required this.nifty,
+    required this.bankNifty,
+    required this.sensex,
+    required this.tips,
+    required this.isMarketOpen,
+    required this.quotes,
+  });
+
+  Quote? get topPickQuote =>
+      tips.isNotEmpty ? quotes[tips.first.company] : null;
+
+  HomeState copyWith({
+    Quote? nifty,
+    Quote? bankNifty,
+    Quote? sensex,
+    List<Tip>? tips,
+    bool? isMarketOpen,
+    Map<String, Quote>? quotes,
+  }) {
+    return HomeState(
+      nifty: nifty ?? this.nifty,
+      bankNifty: bankNifty ?? this.bankNifty,
+      sensex: sensex ?? this.sensex,
+      tips: tips ?? this.tips,
+      isMarketOpen: isMarketOpen ?? this.isMarketOpen,
+      quotes: quotes ?? this.quotes,
+    );
+  }
+
+  double get averageChange =>
+      (nifty.percentChange + bankNifty.percentChange + sensex.percentChange) /
+      3.0;
+}
+
+class HomeNotifier extends StateNotifier<HomeState> {
+  final MarketDataService _service;
+  Timer? _timer;
+  StreamSubscription? _tipsSubscription;
+
+  HomeNotifier(this._service)
+      : super(HomeState(
+          nifty: Quote.empty('^NSEI'),
+          bankNifty: Quote.empty('^NSEBANK'),
+          sensex: Quote.empty('^BSESN'),
+          tips: [],
+          isMarketOpen: false,
+          quotes: {},
+        )) {
+    fetchInitialData();
+    startPolling();
+    _listenToTips();
+  }
+
+  void _listenToTips() {
+    _tipsSubscription?.cancel();
+    _tipsSubscription = _service.getTipsStream().listen((tips) {
+      state = state.copyWith(tips: tips);
+      _updateAllVisibleQuotes();
+    });
+  }
+
+  Future<void> fetchInitialData() async {
+    final tips = await _service.fetchTips();
+    state = state.copyWith(tips: tips, isMarketOpen: _service.isMarketOpen());
+    _updateIndices();
+    _updateAllVisibleQuotes();
+  }
+
+  void startPolling() {
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 15), (timer) {
+      _updateIndices();
+      state = state.copyWith(isMarketOpen: _service.isMarketOpen());
+      _updateAllVisibleQuotes();
+    });
+  }
+
+  Future<void> _updateIndices() async {
+    final n = await _service.fetchQuote('^NSEI');
+    final bn = await _service.fetchQuote('^NSEBANK');
+    final s = await _service.fetchQuote('^BSESN');
+
+    state = state.copyWith(
+      nifty: n ?? state.nifty,
+      bankNifty: bn ?? state.bankNifty,
+      sensex: s ?? state.sensex,
+    );
+  }
+
+  Future<void> _updateAllVisibleQuotes() async {
+    final updatedQuotes = Map<String, Quote>.from(state.quotes);
+
+    // Fetch quotes for top 5 tips
+    final symbolsToFetch = state.tips.take(5).map((e) => e.company).toList();
+
+    for (final symbol in symbolsToFetch) {
+      final quote = await _service.fetchQuote(symbol);
+      if (quote != null) {
+        updatedQuotes[symbol] = quote;
+      }
+    }
+
+    state = state.copyWith(quotes: updatedQuotes);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _tipsSubscription?.cancel();
+    super.dispose();
+  }
+}
+
+final marketDataServiceProvider = Provider((ref) => MarketDataService());
+
+final homeProvider = StateNotifierProvider<HomeNotifier, HomeState>((ref) {
+  return HomeNotifier(ref.watch(marketDataServiceProvider));
+});

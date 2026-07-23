@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,11 +7,18 @@ import 'package:pinput/pinput.dart';
 import '../../core/router/auth_state.dart';
 import '../../core/theme/app_colors.dart';
 
-/// Updated OtpScreen to match the provided UI design.
+/// Updated OtpScreen to match the provided UI design and handle real Firebase Auth.
 class OtpScreen extends ConsumerStatefulWidget {
-  const OtpScreen({super.key, required this.phoneNumber});
+  const OtpScreen({
+    super.key,
+    required this.phoneNumber,
+    required this.name,
+    required this.verificationId,
+  });
 
   final String phoneNumber;
+  final String name;
+  final String verificationId;
 
   @override
   ConsumerState<OtpScreen> createState() => _OtpScreenState();
@@ -24,12 +33,59 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
 
     setState(() => _loading = true);
 
-    // TODO: replace with real Firebase credential sign-in.
-    await Future.delayed(const Duration(milliseconds: 1000));
+    try {
+      // 1. Create Credential
+      final credential = PhoneAuthProvider.credential(
+        verificationId: widget.verificationId,
+        smsCode: code,
+      );
 
-    if (!mounted) return;
-    await ref.read(authControllerProvider.notifier).login();
-    if (mounted) context.go('/home');
+      // 2. Sign in with Firebase
+      final userCredential =
+          await FirebaseAuth.instance.signInWithCredential(credential);
+      final user = userCredential.user;
+
+      if (user != null) {
+        // 3. Save/Update User in Firestore
+        final userDoc =
+            FirebaseFirestore.instance.collection('Users').doc(user.uid);
+
+        final docSnapshot = await userDoc.get();
+
+        if (!docSnapshot.exists) {
+          // First time login - Save user data
+          await userDoc.set({
+            'uid': user.uid,
+            'name': widget.name,
+            'phone': widget.phoneNumber,
+            'createdAt': FieldValue.serverTimestamp(),
+            'status': 'user', // Default status
+            'plan': 'free',
+            'coins': 0,
+            'accuracy': '95%', // Default as seen in design
+            'picksFollowed': 0,
+          });
+        } else {
+          // Returning user - Update last login
+          await userDoc.update({
+            'lastLogin': FieldValue.serverTimestamp(),
+          });
+        }
+
+        // 4. Update local app state
+        // You can add more complex admin logic here if needed
+        final isAdmin = widget.phoneNumber == '+919725119145';
+        await ref.read(authControllerProvider.notifier).login(isAdmin: isAdmin);
+
+        if (!mounted) return;
+        context.go('/home');
+      }
+    } catch (e) {
+      setState(() => _loading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Invalid OTP or error: ${e.toString()}')),
+      );
+    }
   }
 
   @override
