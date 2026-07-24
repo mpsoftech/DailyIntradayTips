@@ -111,6 +111,66 @@ class ApiClient {
     }
   }
 
+  // Special Tips Review
+  Stream<List<Map<String, dynamic>>> getSpecialTipsReviewStream() {
+    return collection('SpecialTipsReview')
+        .orderBy('date', descending: false) // Usually chronologically for chat
+        .snapshots()
+        .map((snapshot) => snapshot.docs
+            .map((doc) => doc.data() as Map<String, dynamic>)
+            .toList());
+  }
+
+  Future<void> saveSpecialTipsReviewItem(Map<String, dynamic> item) async {
+    final id = item['id'];
+    await collection('SpecialTipsReview').doc(id).set(item);
+    await ref('SpecialTipsReview/$id').set(item);
+  }
+
+  Future<void> deleteSpecialTipsReviewItem(String id, String? imageUrl) async {
+    await collection('SpecialTipsReview').doc(id).delete();
+    await ref('SpecialTipsReview/$id').remove();
+    if (imageUrl != null && imageUrl.isNotEmpty) {
+      try {
+        await FirebaseStorage.instance.refFromURL(imageUrl).delete();
+        print('Deleted SpecialTipsReview image from storage: $imageUrl');
+      } catch (e) {
+        print('Error deleting SpecialTipsReview image from storage: $e');
+      }
+    }
+  }
+
+  // News (AppNews and GlobalNews)
+  Stream<List<Map<String, dynamic>>> getNewsStream(String category) {
+    // category should be 'AppNews' or 'GlobalNews'
+    return collection(category)
+        .orderBy('date', descending: true)
+        .snapshots()
+        .map((snapshot) => snapshot.docs
+            .map((doc) => doc.data() as Map<String, dynamic>)
+            .toList());
+  }
+
+  Future<void> saveNewsItem(String category, Map<String, dynamic> item) async {
+    final id = item['id'];
+    await collection(category).doc(id).set(item);
+    await ref('$category/$id').set(item);
+  }
+
+  Future<void> deleteNewsItem(
+      String category, String id, String? imageUrl) async {
+    await collection(category).doc(id).delete();
+    await ref('$category/$id').remove();
+    if (imageUrl != null && imageUrl.isNotEmpty) {
+      try {
+        await FirebaseStorage.instance.refFromURL(imageUrl).delete();
+        print('Deleted $category image from storage: $imageUrl');
+      } catch (e) {
+        print('Error deleting $category image from storage: $e');
+      }
+    }
+  }
+
   Future<Response> postViews(Map<String, dynamic> body) =>
       _dio.post('/Views', data: body);
   Future<Response> getSpecialTipsViews() => _dio.get('/SpecialTipsViews');

@@ -1,14 +1,156 @@
+import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dio/dio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../models/quote.dart';
 import '../models/tip.dart';
+import '../models/stock_item.dart';
+import '../models/ipo_item.dart';
+import '../models/ipo_detail.dart';
 import 'api_client.dart';
 
 class MarketDataService {
   final Dio _dio = Dio();
   final ApiClient _apiClient = ApiClient.instance;
 
+  Future<List<IpoItem>> fetchIpos(String status) async {
+    try {
+      final response = await _dio.get(
+        'https://api.upstox.com/v2/ipos?status=$status&issue_type=regular&page_number=1&records=30',
+        options: Options(
+          headers: {
+            'Authorization':
+                'Bearer eyJ0eXAiOiJKV1QiLCJrZXlfaWQiOiJza192MS4wIiwiYWxnIjoiSFMyNTYifQ.eyJzdWIiOiIyS0NEUFoiLCJqdGkiOiI2YTYzMGYwMTAwOWUzYzAyMzBkYWI2M2IiLCJpc011bHRpQ2xpZW50IjpmYWxzZSwiaXNQbHVzUGxhbiI6ZmFsc2UsImlhdCI6MTc4NDg3NjgwMSwiaXNzIjoidWRhcGktZ2F0ZXdheS1zZXJ2aWNlIiwiZXhwIjoxNzg0OTMwNDAwfQ.sKtxs1doYA1E9WTVlp6aMithJpNgWaScHqshxlu2zzw',
+            'Accept': 'application/json',
+          },
+        ),
+      );
+
+      if (response.statusCode == 200 && response.data != null) {
+        final Map<String, dynamic> jsonResponse = response.data is String
+            ? json.decode(response.data)
+            : response.data;
+
+        final List<dynamic> data = jsonResponse['data'] ?? [];
+        List<IpoItem> ipos = data.map((e) => IpoItem.fromJson(e)).toList();
+
+        // Add GMP and Premium calculation
+        for (var i = 0; i < ipos.length; i++) {
+          final gmpData = await fetchGmpData(ipos[i].symbol);
+          if (gmpData != null) {
+            final avgGmp = gmpData['avgGmp'] as double;
+            final premium = (avgGmp / ipos[i].maximumPrice) * 100;
+
+            // Updating the item with calculated values
+            ipos[i] = IpoItem(
+              id: ipos[i].id,
+              symbol: ipos[i].symbol,
+              name: ipos[i].name,
+              status: ipos[i].status,
+              isin: ipos[i].isin,
+              issueType: ipos[i].issueType,
+              issueSize: ipos[i].issueSize,
+              industry: ipos[i].industry,
+              minimumPrice: ipos[i].minimumPrice,
+              maximumPrice: ipos[i].maximumPrice,
+              biddingStartDate: ipos[i].biddingStartDate,
+              biddingEndDate: ipos[i].biddingEndDate,
+              totalSubscription: ipos[i].totalSubscription,
+              gmpValue: avgGmp,
+              premiumPercentage: premium,
+            );
+          }
+        }
+        return ipos;
+      }
+    } catch (e) {
+      print('Error fetching IPOs from Upstox ($status): $e');
+    }
+    return <IpoItem>[];
+  }
+
+  Future<Map<String, double>?> fetchGmpData(String symbol) async {
+    // This is a placeholder. In a real scenario, you would fetch this from
+    // an unofficial market source or your own backend.
+    try {
+      // For demonstration, returning mock values based on symbol
+      if (symbol == 'INDOMIM') {
+        return {'minGmp': 160.0, 'maxGmp': 164.0, 'avgGmp': 162.0};
+      }
+      return {'avgGmp': 25.0 + (symbol.length % 10 * 10)};
+    } catch (e) {
+      return null;
+    }
+  }
+
+  Future<IpoDetail?> fetchIpoDetail(String id) async {
+    try {
+      final response = await _dio.get(
+        'https://api.upstox.com/v2/ipos/$id',
+        options: Options(
+          headers: {
+            'Authorization':
+                'Bearer eyJ0eXAiOiJKV1QiLCJrZXlfaWQiOiJza192MS4wIiwiYWxnIjoiSFMyNTYifQ.eyJzdWIiOiIyS0NEUFoiLCJqdGkiOiI2YTYzMGYwMTAwOWUzYzAyMzBkYWI2M2IiLCJpc011bHRpQ2xpZW50IjpmYWxzZSwiaXNQbHVzUGxhbiI6ZmFsc2UsImlhdCI6MTc4NDg3NjgwMSwiaXNzIjoidWRhcGktZ2F0ZXdheS1zZXJ2aWNlIiwiZXhwIjoxNzg0OTMwNDAwfQ.sKtxs1doYA1E9WTVlp6aMithJpNgWaScHqshxlu2zzw',
+            'Accept': 'application/json',
+          },
+        ),
+      );
+
+      if (response.statusCode == 200 && response.data != null) {
+        final Map<String, dynamic> jsonResponse = response.data is String
+            ? json.decode(response.data)
+            : response.data;
+        final detail = IpoDetail.fromJson(jsonResponse['data']);
+
+        // Add GMP calculation for Detail
+        final gmpData = await fetchGmpData(detail.symbol);
+        if (gmpData != null) {
+          final avgGmp = gmpData['avgGmp'] as double;
+          final premium = (avgGmp / detail.maximumPrice) * 100;
+
+          return IpoDetail(
+            id: detail.id,
+            symbol: detail.symbol,
+            name: detail.name,
+            status: detail.status,
+            isin: detail.isin,
+            issueType: detail.issueType,
+            issueSize: detail.issueSize,
+            industry: detail.industry,
+            minimumPrice: detail.minimumPrice,
+            maximumPrice: detail.maximumPrice,
+            biddingStartDate: detail.biddingStartDate,
+            biddingEndDate: detail.biddingEndDate,
+            dailyStartTime: detail.dailyStartTime,
+            dailyEndTime: detail.dailyEndTime,
+            faceValue: detail.faceValue,
+            tickSize: detail.tickSize,
+            lotSize: detail.lotSize,
+            minimumQuantity: detail.minimumQuantity,
+            cutOffPrice: detail.cutOffPrice,
+            listingPrice: detail.listingPrice,
+            listingExchange: detail.listingExchange,
+            rhpUrl: detail.rhpUrl,
+            drhpUrl: detail.drhpUrl,
+            timeline: detail.timeline,
+            registrarInfo: detail.registrarInfo,
+            totalSubscription: detail.totalSubscription,
+            gmpValue: avgGmp,
+            premiumPercentage: premium,
+          );
+        }
+        return detail;
+      }
+    } catch (e) {
+      print('Error fetching IPO detail ($id): $e');
+    }
+    return null;
+  }
+
   Future<Quote?> fetchQuote(String symbol) async {
+    final prefs = await SharedPreferences.getInstance();
+    final cacheKey = 'cached_finnhub_$symbol';
+
     try {
       final formattedSymbol =
           symbol.startsWith('^') ? symbol : '${symbol.trim().toUpperCase()}.NS';
@@ -18,12 +160,50 @@ class MarketDataService {
 
       final response = await _dio.get(url);
       if (response.statusCode == 200 && response.data != null) {
-        return Quote.fromYahooJson(response.data, symbol);
+        final quote = Quote.fromYahooJson(response.data, symbol);
+
+        // Save to cache mirroring Kotlin: PreferenceManager.getInstance().saveObject("cached_finnhub_$symbol", quote)
+        await prefs.setString(cacheKey, json.encode(quote.toJson()));
+        return quote;
       }
     } catch (e) {
       print('Error fetching quote for $symbol: $e');
     }
+
+    // Fallback to cache mirroring Kotlin logic
+    final cachedData = prefs.getString(cacheKey);
+    if (cachedData != null) {
+      try {
+        return Quote.fromJson(json.decode(cachedData));
+      } catch (e) {
+        print('Error parsing cached quote: $e');
+      }
+    }
+
     return null;
+  }
+
+  Future<List<StockItem>> searchSymbols(String query) async {
+    try {
+      final response = await _dio.get(
+          'https://query2.finance.yahoo.com/v1/finance/search?q=$query&quotesCount=10&newsCount=0');
+
+      if (response.statusCode == 200 && response.data != null) {
+        final List<dynamic> quotes = response.data['quotes'] ?? [];
+        return quotes.map((item) {
+          final symbol = item['symbol'] ?? '';
+          return StockItem(
+            token: '',
+            symbol: symbol,
+            name: item['shortname'] ?? item['longname'] ?? symbol,
+            isOption: item['quoteType'] == 'OPTION',
+          );
+        }).toList();
+      }
+    } catch (e) {
+      print('Error searching symbols API: $e');
+    }
+    return [];
   }
 
   Future<List<Tip>> fetchTips() async {

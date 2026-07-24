@@ -8,6 +8,8 @@ class Quote {
   final double previousClose;
   final int timestamp;
   final String symbol;
+  final double volume;
+  final String fiftyTwoWeekRange;
 
   Quote({
     required this.currentPrice,
@@ -19,6 +21,8 @@ class Quote {
     required this.previousClose,
     required this.timestamp,
     required this.symbol,
+    this.volume = 0.0,
+    this.fiftyTwoWeekRange = '',
   });
 
   factory Quote.empty(String symbol) {
@@ -32,6 +36,8 @@ class Quote {
       previousClose: 0.0,
       timestamp: 0,
       symbol: symbol,
+      volume: 0.0,
+      fiftyTwoWeekRange: '',
     );
   }
 
@@ -54,6 +60,40 @@ class Quote {
       previousClose: prevClose,
       timestamp: (meta['regularMarketTime'] as num?)?.toInt() ?? 0,
       symbol: symbol,
+      volume: (meta['regularMarketVolume'] as num?)?.toDouble() ?? 0.0,
+      fiftyTwoWeekRange: meta['fiftyTwoWeekRange']?.toString() ?? '',
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'currentPrice': currentPrice,
+      'change': change,
+      'percentChange': percentChange,
+      'highPrice': highPrice,
+      'lowPrice': lowPrice,
+      'openPrice': openPrice,
+      'previousClose': previousClose,
+      'timestamp': timestamp,
+      'symbol': symbol,
+      'volume': volume,
+      'fiftyTwoWeekRange': fiftyTwoWeekRange,
+    };
+  }
+
+  factory Quote.fromJson(Map<String, dynamic> json) {
+    return Quote(
+      currentPrice: (json['currentPrice'] as num).toDouble(),
+      change: (json['change'] as num).toDouble(),
+      percentChange: (json['percentChange'] as num).toDouble(),
+      highPrice: (json['highPrice'] as num).toDouble(),
+      lowPrice: (json['lowPrice'] as num).toDouble(),
+      openPrice: (json['openPrice'] as num).toDouble(),
+      previousClose: (json['previousClose'] as num).toDouble(),
+      timestamp: (json['timestamp'] as num).toInt(),
+      symbol: json['symbol'] as String,
+      volume: (json['volume'] as num?)?.toDouble() ?? 0.0,
+      fiftyTwoWeekRange: json['fiftyTwoWeekRange'] as String? ?? '',
     );
   }
 }

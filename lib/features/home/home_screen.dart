@@ -1,12 +1,24 @@
 import 'package:firebase_database/firebase_database.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path/path.dart';
 import '../../core/config/env_config.dart';
 import '../../core/network/api_client.dart';
 import '../../core/theme/app_colors.dart';
-import 'home_provider.dart';
+import '../home/home_provider.dart';
 import '../../core/models/tip.dart';
 import '../../core/models/quote.dart';
+import '../ipo/ipo_screen.dart';
+import '../market_movers/market_movers_screen.dart';
+import '../membership/membership_dialog.dart';
+import '../notifications/notifications_screen.dart';
+import '../search/search_screen.dart';
+import '../tips/tips_screen.dart';
+import '../watchlist/watchlist_screen.dart';
+import '../tips_review/special_tips_review_screen.dart';
+import '../profile/profile_provider.dart';
+import '../../core/models/user_model.dart';
+import '../../core/router/auth_state.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -14,6 +26,9 @@ class HomeScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final homeState = ref.watch(homeProvider);
+    final authState = ref.watch(authControllerProvider);
+    final isAdmin = authState.isAdmin;
+    final userAsync = ref.watch(userProvider);
 
     return Scaffold(
       backgroundColor: AppColors.bgDark,
@@ -26,7 +41,14 @@ class HomeScreen extends ConsumerWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: 16),
-                  _buildHeader(homeState.isMarketOpen),
+                  userAsync.when(
+                    data: (user) =>
+                        _buildHeader(context, homeState.isMarketOpen, user),
+                    loading: () =>
+                        _buildHeader(context, homeState.isMarketOpen, null),
+                    error: (_, __) =>
+                        _buildHeader(context, homeState.isMarketOpen, null),
+                  ),
                   const SizedBox(height: 24),
                   _buildMarketSentimentCard(homeState.averageChange),
                   const SizedBox(height: 20),
@@ -34,72 +56,79 @@ class HomeScreen extends ConsumerWidget {
                   const SizedBox(height: 24),
                   _buildSectionHeader('Today\'s Top Picks',
                       icon: Icons.local_fire_department_rounded,
-                      iconColor: Colors.orange),
+                      iconColor: Colors.orange,
+                      onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                                builder: (context) => const TipsScreen()),
+                          )),
                   const SizedBox(height: 12),
                   if (homeState.tips.isNotEmpty)
                     _buildTopPickCard(
                         homeState.tips.first, homeState.topPickQuote),
                   const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ElevatedButton(
-                          onPressed: () async {
-                            try {
-                              final snapshot =
-                                  await ApiClient.instance.ref('Tips').get();
-                              if (snapshot.exists) {
-                                print(
-                                    'Tips found in RTDB ${EnvConfig.firebaseRoot}/Tips!');
-                              } else {
-                                print(
-                                    'No data at RTDB ${EnvConfig.firebaseRoot}/Tips');
-                              }
+                  if (isAdmin)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: ElevatedButton(
+                            onPressed: () async {
+                              try {
+                                final snapshot =
+                                    await ApiClient.instance.ref('Tips').get();
+                                if (snapshot.exists) {
+                                  print(
+                                      'Tips found in RTDB ${EnvConfig.firebaseRoot}/Tips!');
+                                } else {
+                                  print(
+                                      'No data at RTDB ${EnvConfig.firebaseRoot}/Tips');
+                                }
 
-                              final fsSnapshot = await ApiClient.instance
-                                  .collection('Tips')
-                                  .get();
-                              print(
-                                  'Firestore Tips count: ${fsSnapshot.docs.length}');
-                            } catch (e) {
-                              print('Connection Error: $e');
-                            }
-                          },
-                          child: Text('Test Firebase'),
+                                final fsSnapshot = await ApiClient.instance
+                                    .collection('Tips')
+                                    .get();
+                                print(
+                                    'Firestore Tips count: ${fsSnapshot.docs.length}');
+                              } catch (e) {
+                                print('Connection Error: $e');
+                              }
+                            },
+                            child: const Text('Test Firebase'),
+                          ),
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.orange),
-                          onPressed: () async {
-                            try {
-                              await ref
-                                  .read(marketDataServiceProvider)
-                                  .migrateDataToFirestore();
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                    content: Text('Migration Successful!')),
-                              );
-                            } catch (e) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('Migration Failed: $e')),
-                              );
-                            }
-                          },
-                          child: const Text('Move to FS'),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.orange),
+                            onPressed: () async {
+                              try {
+                                await ref
+                                    .read(marketDataServiceProvider)
+                                    .migrateDataToFirestore();
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                      content: Text('Migration Successful!')),
+                                );
+                              } catch (e) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                      content: Text('Migration Failed: $e')),
+                                );
+                              }
+                            },
+                            child: const Text('Move to FS'),
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
+                      ],
+                    ),
                   const SizedBox(height: 24),
                   _buildSectionHeader('My Watchlist',
                       icon: Icons.star_rounded,
                       iconColor: Colors.amber,
                       trailingText: 'Add stocks to track'),
                   const SizedBox(height: 12),
-                  _buildWatchlistGrid(),
+                  _buildWatchlistGrid(context),
                   const SizedBox(height: 100), // Space for bottom nav
                 ],
               ),
@@ -109,20 +138,27 @@ class HomeScreen extends ConsumerWidget {
             Positioned(
               bottom: 100,
               right: 16,
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                    color: AppColors.bgDark,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: AppColors.neonGold, width: 1.5),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.neonGold.withOpacity(0.2),
-                        blurRadius: 10,
-                      )
-                    ]),
-                child: const Icon(Icons.notifications_none_rounded,
-                    color: AppColors.neonGold, size: 28),
+              child: GestureDetector(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                      builder: (context) => const NotificationsScreen()),
+                ),
+                child: Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                      color: AppColors.bgDark,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: AppColors.neonGold, width: 1.5),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.neonGold.withValues(alpha: 0.2),
+                          blurRadius: 10,
+                        )
+                      ]),
+                  child: const Icon(Icons.notifications_none_rounded,
+                      color: AppColors.neonGold, size: 28),
+                ),
               ),
             ),
           ],
@@ -131,7 +167,10 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildHeader(bool isMarketOpen) {
+  Widget _buildHeader(
+      BuildContext context, bool isMarketOpen, UserModel? user) {
+    final initial =
+        user?.name.isNotEmpty == true ? user!.name[0].toUpperCase() : 'G';
     return Row(
       children: [
         Container(
@@ -147,24 +186,24 @@ class HomeScreen extends ConsumerWidget {
             ),
           ),
           alignment: Alignment.center,
-          child: const Text(
-            'G',
-            style: TextStyle(
+          child: Text(
+            initial,
+            style: const TextStyle(
                 color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
           ),
         ),
         const SizedBox(width: 12),
-        const Expanded(
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
+              const Text(
                 'Good Morning 👋',
                 style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
               ),
               Text(
-                'Guest User',
-                style: TextStyle(
+                user?.name ?? 'Guest User',
+                style: const TextStyle(
                     color: Colors.white,
                     fontSize: 20,
                     fontWeight: FontWeight.bold),
@@ -172,10 +211,19 @@ class HomeScreen extends ConsumerWidget {
             ],
           ),
         ),
-        _buildHeaderIcon(Icons.search),
+        GestureDetector(
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const SearchScreen()),
+          ),
+          child: _buildHeaderIcon(Icons.search),
+        ),
         const SizedBox(width: 12),
-        _buildHeaderIcon(Icons.workspace_premium,
-            iconColor: AppColors.neonGold),
+        GestureDetector(
+          onTap: () => MembershipDialog.show(context),
+          child: _buildHeaderIcon(Icons.workspace_premium,
+              iconColor: AppColors.neonGold),
+        ),
         const SizedBox(width: 12),
         Text(
           isMarketOpen ? 'Market Open' : 'Market Closed',
@@ -192,7 +240,7 @@ class HomeScreen extends ConsumerWidget {
     return Container(
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.05),
+        color: Colors.white.withValues(alpha: 0.05),
         shape: BoxShape.circle,
       ),
       child: Icon(icon, color: iconColor, size: 22),
@@ -209,9 +257,9 @@ class HomeScreen extends ConsumerWidget {
         gradient: LinearGradient(
           colors: [
             isBullish
-                ? Colors.green.withOpacity(0.2)
-                : Colors.red.withOpacity(0.2),
-            Colors.black.withOpacity(0.3)
+                ? Colors.green.withValues(alpha: 0.2)
+                : Colors.red.withValues(alpha: 0.2),
+            Colors.black.withValues(alpha: 0.3)
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -219,8 +267,8 @@ class HomeScreen extends ConsumerWidget {
         borderRadius: BorderRadius.circular(24),
         border: Border.all(
             color: isBullish
-                ? Colors.green.withOpacity(0.2)
-                : Colors.red.withOpacity(0.2)),
+                ? Colors.green.withValues(alpha: 0.2)
+                : Colors.red.withValues(alpha: 0.2)),
       ),
       child: Row(
         children: [
@@ -244,7 +292,7 @@ class HomeScreen extends ConsumerWidget {
                       ? 'Opportunity is everywhere!'
                       : 'Be cautious with your trades.',
                   style: TextStyle(
-                      color: Colors.white.withOpacity(0.6), fontSize: 13),
+                      color: Colors.white.withValues(alpha: 0.6), fontSize: 13),
                 ),
               ],
             ),
@@ -258,8 +306,8 @@ class HomeScreen extends ConsumerWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               border: Border.all(
-                  color:
-                      (isBullish ? Colors.green : Colors.red).withOpacity(0.5),
+                  color: (isBullish ? Colors.green : Colors.red)
+                      .withValues(alpha: 0.5),
                   width: 4),
             ),
             alignment: Alignment.center,
@@ -301,7 +349,7 @@ class HomeScreen extends ConsumerWidget {
       decoration: BoxDecoration(
         color: AppColors.bgDarkCard,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withOpacity(0.05)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -336,7 +384,8 @@ class HomeScreen extends ConsumerWidget {
   Widget _buildSectionHeader(String title,
       {required IconData icon,
       required Color iconColor,
-      String? trailingText}) {
+      String? trailingText,
+      VoidCallback? onTap}) {
     return Row(
       children: [
         Icon(icon, color: iconColor, size: 24),
@@ -347,16 +396,18 @@ class HomeScreen extends ConsumerWidget {
                 fontSize: 18,
                 fontWeight: FontWeight.bold)),
         const Spacer(),
-        if (trailingText != null)
-          Text(trailingText,
-              style:
-                  const TextStyle(color: AppColors.textSecondary, fontSize: 12))
-        else
-          const Text('View All',
-              style: TextStyle(
-                  color: AppColors.neonGold,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500)),
+        GestureDetector(
+          onTap: onTap,
+          child: trailingText != null
+              ? Text(trailingText,
+                  style: const TextStyle(
+                      color: AppColors.textSecondary, fontSize: 12))
+              : const Text('View All',
+                  style: TextStyle(
+                      color: AppColors.neonGold,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500)),
+        ),
       ],
     );
   }
@@ -375,7 +426,7 @@ class HomeScreen extends ConsumerWidget {
       decoration: BoxDecoration(
         color: AppColors.bgDarkCard,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white.withOpacity(0.05)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
       ),
       child: Column(
         children: [
@@ -390,9 +441,10 @@ class HomeScreen extends ConsumerWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: Colors.green.withOpacity(0.1),
+                  color: Colors.green.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.green.withOpacity(0.2)),
+                  border:
+                      Border.all(color: Colors.green.withValues(alpha: 0.2)),
                 ),
                 child: const Row(
                   children: [
@@ -419,7 +471,7 @@ class HomeScreen extends ConsumerWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: Colors.green.withOpacity(0.2),
+                  color: Colors.green.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(tip.bs,
@@ -483,7 +535,7 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildWatchlistGrid() {
+  Widget _buildWatchlistGrid(BuildContext context) {
     return GridView.count(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
@@ -492,12 +544,48 @@ class HomeScreen extends ConsumerWidget {
       crossAxisSpacing: 12,
       childAspectRatio: 2.2,
       children: [
-        _buildGridItem('Watchlist', Icons.add, AppColors.neonPurple),
-        _buildGridItem('IPO', Icons.trending_up, AppColors.neonRed),
-        _buildGridItem('Special Tips', Icons.stars, AppColors.neonGold),
+        GestureDetector(
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const WatchlistScreen()),
+          ),
+          child: _buildGridItem('Watchlist', Icons.add, AppColors.neonPurple),
+        ),
+        GestureDetector(
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const IpoScreen()),
+          ),
+          child: _buildGridItem('IPO', Icons.trending_up, AppColors.neonRed),
+        ),
+        GestureDetector(
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+                builder: (context) => const SpecialTipsReviewScreen()),
+          ),
+          child:
+              _buildGridItem('Special Tips', Icons.stars, AppColors.neonGold),
+        ),
         _buildGridItem('Rewards', Icons.card_giftcard, AppColors.neonGold),
-        _buildGridItem('Gainers', Icons.arrow_upward, Colors.green),
-        _buildGridItem('Losers', Icons.arrow_downward, AppColors.red),
+        GestureDetector(
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+                builder: (context) =>
+                    const MarketMoversScreen(initialIndex: 0)),
+          ),
+          child: _buildGridItem('Gainers', Icons.arrow_upward, Colors.green),
+        ),
+        GestureDetector(
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+                builder: (context) =>
+                    const MarketMoversScreen(initialIndex: 1)),
+          ),
+          child: _buildGridItem('Losers', Icons.arrow_downward, AppColors.red),
+        ),
       ],
     );
   }
@@ -507,7 +595,7 @@ class HomeScreen extends ConsumerWidget {
       decoration: BoxDecoration(
         color: AppColors.bgDarkCard,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withOpacity(0.05)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
       ),
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,

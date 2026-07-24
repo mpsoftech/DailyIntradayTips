@@ -7,6 +7,8 @@ import '../../core/models/tip.dart';
 import '../../core/router/auth_state.dart';
 import '../../core/network/api_client.dart';
 
+import '../membership/membership_dialog.dart';
+
 class TipsScreen extends ConsumerStatefulWidget {
   const TipsScreen({super.key});
 
@@ -386,40 +388,43 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
   }
 
   Widget _buildMembershipBanner() {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFFFD700), Color(0xFFEAB308)],
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
+    return GestureDetector(
+      onTap: () => MembershipDialog.show(context),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFFFFD700), Color(0xFFEAB308)],
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+          ),
+          borderRadius: BorderRadius.circular(16),
         ),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.workspace_premium,
-              color: Color(0xFF6B4200), size: 24),
-          const SizedBox(width: 12),
-          const Expanded(
-            child: Text(
-              'Become Gold Member',
-              style: TextStyle(
-                color: Color(0xFF6B4200),
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
+        child: Row(
+          children: [
+            const Icon(Icons.workspace_premium,
+                color: Color(0xFF6B4200), size: 24),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Text(
+                'Become Gold Member',
+                style: TextStyle(
+                  color: Color(0xFF6B4200),
+                  fontWeight: FontWeight.bold,
+                  fontSize: 16,
+                ),
               ),
             ),
-          ),
-          const Text(
-            'View Benefits >',
-            style: TextStyle(
-              color: Color(0xFF6B4200),
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
+            const Text(
+              'View Benefits >',
+              style: TextStyle(
+                color: Color(0xFF6B4200),
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

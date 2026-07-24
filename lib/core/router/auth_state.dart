@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -5,14 +6,21 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// `AuthViewModel.kt`. Extend this with real Firebase Auth phone/OTP
 /// verification (see `Auth.kt`, `OtpVerifyActivity.kt`).
 class AuthState {
-  const AuthState({required this.isLoggedIn, required this.isAdmin});
+  const AuthState({
+    required this.isLoggedIn,
+    required this.isAdmin,
+    this.uid,
+  });
 
   final bool isLoggedIn;
   final bool isAdmin;
+  final String? uid;
 
-  AuthState copyWith({bool? isLoggedIn, bool? isAdmin}) => AuthState(
+  AuthState copyWith({bool? isLoggedIn, bool? isAdmin, String? uid}) =>
+      AuthState(
         isLoggedIn: isLoggedIn ?? this.isLoggedIn,
         isAdmin: isAdmin ?? this.isAdmin,
+        uid: uid ?? this.uid,
       );
 }
 
@@ -26,9 +34,11 @@ class AuthController extends StateNotifier<AuthState> {
 
   Future<void> _restore() async {
     final prefs = await SharedPreferences.getInstance();
+    final user = FirebaseAuth.instance.currentUser;
     state = AuthState(
-      isLoggedIn: prefs.getBool(_kLoggedIn) ?? false,
+      isLoggedIn: (prefs.getBool(_kLoggedIn) ?? false) || user != null,
       isAdmin: prefs.getBool(_kAdmin) ?? false,
+      uid: user?.uid,
     );
   }
 
@@ -36,13 +46,15 @@ class AuthController extends StateNotifier<AuthState> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kLoggedIn, true);
     await prefs.setBool(_kAdmin, isAdmin);
-    state = AuthState(isLoggedIn: true, isAdmin: isAdmin);
+    final user = FirebaseAuth.instance.currentUser;
+    state = AuthState(isLoggedIn: true, isAdmin: isAdmin, uid: user?.uid);
   }
 
   Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kLoggedIn, false);
-    state = state.copyWith(isLoggedIn: false, isAdmin: false);
+    await FirebaseAuth.instance.signOut();
+    state = const AuthState(isLoggedIn: false, isAdmin: false, uid: null);
   }
 }
 

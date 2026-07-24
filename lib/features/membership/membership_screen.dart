@@ -1,18 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/theme/app_colors.dart';
+import 'membership_provider.dart';
+import 'payment_dialog.dart';
 
-class MembershipScreen extends StatefulWidget {
+class MembershipScreen extends ConsumerStatefulWidget {
   const MembershipScreen({super.key});
 
   @override
-  State<MembershipScreen> createState() => _MembershipScreenState();
+  ConsumerState<MembershipScreen> createState() => _MembershipScreenState();
 }
 
-class _MembershipScreenState extends State<MembershipScreen> {
+class _MembershipScreenState extends ConsumerState<MembershipScreen> {
   bool _isMonthly = true;
 
   @override
   Widget build(BuildContext context) {
+    final pendingRequest = ref.watch(pendingMembershipRequestProvider);
+
     return Scaffold(
       backgroundColor: AppColors.bgDark,
       body: SafeArea(
@@ -26,6 +31,40 @@ class _MembershipScreenState extends State<MembershipScreen> {
                   const SizedBox(height: 24),
                   _buildHeader(),
                   const SizedBox(height: 32),
+
+                  // Pending Request Info
+                  pendingRequest.when(
+                    data: (request) {
+                      if (request == null) return const SizedBox.shrink();
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 24),
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: AppColors.neonGold.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                              color: AppColors.neonGold.withValues(alpha: 0.3)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.info_outline_rounded,
+                                color: AppColors.neonGold),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                'You have a pending upgrade request for ${request.planName}. Please wait for admin approval.',
+                                style: const TextStyle(
+                                    color: Colors.white, fontSize: 13),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                    loading: () => const SizedBox.shrink(),
+                    error: (_, __) => const SizedBox.shrink(),
+                  ),
+
                   _buildPlanToggle(),
                   const SizedBox(height: 32),
                   _buildPlanCards(),
@@ -48,7 +87,7 @@ class _MembershipScreenState extends State<MembershipScreen> {
                     border: Border.all(color: AppColors.neonGold, width: 1.5),
                     boxShadow: [
                       BoxShadow(
-                        color: AppColors.neonGold.withOpacity(0.2),
+                        color: AppColors.neonGold.withValues(alpha: 0.2),
                         blurRadius: 10,
                       )
                     ]),
@@ -88,7 +127,7 @@ class _MembershipScreenState extends State<MembershipScreen> {
         Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.05),
+            color: Colors.white.withValues(alpha: 0.05),
             shape: BoxShape.circle,
           ),
           child: const Icon(Icons.settings_outlined,
@@ -195,9 +234,10 @@ class _MembershipScreenState extends State<MembershipScreen> {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: AppColors.bgDarkCard.withOpacity(0.5),
+            color: AppColors.bgDarkCard.withValues(alpha: 0.5),
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: themeColor.withOpacity(0.4), width: 1.5),
+            border: Border.all(
+                color: themeColor.withValues(alpha: 0.4), width: 1.5),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -232,8 +272,8 @@ class _MembershipScreenState extends State<MembershipScreen> {
               const SizedBox(height: 4),
               Text(
                 subtext,
-                style:
-                    TextStyle(color: themeColor.withOpacity(0.6), fontSize: 11),
+                style: TextStyle(
+                    color: themeColor.withValues(alpha: 0.6), fontSize: 11),
               ),
               const SizedBox(height: 20),
               ...features.map((f) => Padding(
@@ -254,21 +294,24 @@ class _MembershipScreenState extends State<MembershipScreen> {
                     ),
                   )),
               const SizedBox(height: 12),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                decoration: BoxDecoration(
-                  color: AppColors.neonPurple,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  buttonText,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13),
+              GestureDetector(
+                onTap: () => PaymentDialog.show(context, title, price),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  decoration: BoxDecoration(
+                    color: AppColors.neonPurple,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  alignment: Alignment.center,
+                  child: Text(
+                    buttonText,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13),
+                  ),
                 ),
               ),
             ],
@@ -307,7 +350,7 @@ class _MembershipScreenState extends State<MembershipScreen> {
       decoration: BoxDecoration(
         color: AppColors.bgDarkCard,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withOpacity(0.05)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,

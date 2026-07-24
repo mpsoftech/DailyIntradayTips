@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
+import 'membership_requests_screen.dart';
 
-/// Ports `AdminMainActivity.kt` + Admin* fragments (AllIpo, Announcement,
-/// CurrentIpo, EquityTips, IPO, ListedIpo, SpecialTipsChat, Setting).
-/// Gate this route behind AuthState.isAdmin (see app_router.dart).
 class AdminHomeScreen extends StatelessWidget {
   const AdminHomeScreen({super.key});
 
@@ -11,12 +9,100 @@ class AdminHomeScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bgDark,
-      appBar: AppBar(title: const Text('Admin')),
-      body: const Center(
-        child: Text(
-          'Admin panel\nTODO: port Admin* fragments\n(Announcements, IPO mgmt, Equity tips, Special chat, Settings)',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: AppColors.textSecondary),
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        title: const Text('Admin Panel',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          _buildAdminCard(
+            context,
+            title: 'Membership Requests',
+            subtitle: 'Approve or reject plan upgrades',
+            icon: Icons.card_membership_rounded,
+            color: AppColors.neonGold,
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                  builder: (context) => const MembershipRequestsScreen()),
+            ),
+          ),
+          const SizedBox(height: 16),
+          _buildAdminCard(
+            context,
+            title: 'User Management',
+            subtitle: 'View and manage app users',
+            icon: Icons.people_alt_rounded,
+            color: AppColors.neonBlue,
+            onTap: () {},
+          ),
+          const SizedBox(height: 16),
+          _buildAdminCard(
+            context,
+            title: 'IPO Management',
+            subtitle: 'Add or edit IPO listings',
+            icon: Icons.trending_up_rounded,
+            color: AppColors.neonRed,
+            onTap: () {},
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAdminCard(
+    BuildContext context, {
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: AppColors.bgDarkCard,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.1),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, color: color, size: 28),
+            ),
+            const SizedBox(width: 20),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    subtitle,
+                    style: const TextStyle(
+                        color: AppColors.textSecondary, fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right, color: AppColors.textMuted),
+          ],
         ),
       ),
     );
