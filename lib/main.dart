@@ -7,12 +7,19 @@ import 'core/services/background_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  print("Starting Firebase initialization...");
 
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    ).timeout(const Duration(seconds: 10));
+    print("Firebase initialized successfully");
+  } catch (e) {
+    print("Firebase initialization error or timeout: $e");
+  }
 
   // Initialize background service for IPO GMP updates
+  print("Initializing BackgroundService...");
   await BackgroundService.init();
   await BackgroundService.scheduleIpoUpdate();
 

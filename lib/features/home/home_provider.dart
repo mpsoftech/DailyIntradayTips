@@ -10,6 +10,7 @@ class HomeState {
   final Quote sensex;
   final List<Tip> tips;
   final bool isMarketOpen;
+  final bool isLoading;
   final Map<String, Quote> quotes; // Map of symbol -> Quote
 
   HomeState({
@@ -18,6 +19,7 @@ class HomeState {
     required this.sensex,
     required this.tips,
     required this.isMarketOpen,
+    required this.isLoading,
     required this.quotes,
   });
 
@@ -30,6 +32,7 @@ class HomeState {
     Quote? sensex,
     List<Tip>? tips,
     bool? isMarketOpen,
+    bool? isLoading,
     Map<String, Quote>? quotes,
   }) {
     return HomeState(
@@ -38,6 +41,7 @@ class HomeState {
       sensex: sensex ?? this.sensex,
       tips: tips ?? this.tips,
       isMarketOpen: isMarketOpen ?? this.isMarketOpen,
+      isLoading: isLoading ?? this.isLoading,
       quotes: quotes ?? this.quotes,
     );
   }
@@ -59,6 +63,7 @@ class HomeNotifier extends StateNotifier<HomeState> {
           sensex: Quote.empty('^BSESN'),
           tips: [],
           isMarketOpen: false,
+          isLoading: true,
           quotes: {},
         )) {
     fetchInitialData();
@@ -75,10 +80,16 @@ class HomeNotifier extends StateNotifier<HomeState> {
   }
 
   Future<void> fetchInitialData() async {
-    final tips = await _service.fetchTips();
-    state = state.copyWith(tips: tips, isMarketOpen: _service.isMarketOpen());
-    _updateIndices();
-    _updateAllVisibleQuotes();
+    state = state.copyWith(isLoading: true);
+    try {
+      final tips = await _service.fetchTips();
+      state = state.copyWith(
+          tips: tips, isMarketOpen: _service.isMarketOpen(), isLoading: false);
+      _updateIndices();
+      _updateAllVisibleQuotes();
+    } catch (e) {
+      state = state.copyWith(isLoading: false);
+    }
   }
 
   void startPolling() {

@@ -188,11 +188,22 @@ class MembershipRequestsScreen extends StatelessWidget {
 
       // 2. If approved, update user plan
       if (action == 'approved') {
+        final now = DateTime.now();
+        DateTime expiry;
+
+        if (request.planName.toUpperCase() == 'PLATINUM') {
+          expiry = DateTime(now.year, now.month + 3, now.day);
+        } else {
+          // Default to 1 month for GOLD or others
+          expiry = DateTime(now.year, now.month + 1, now.day);
+        }
+
         final userRef =
             FirebaseFirestore.instance.collection('Users').doc(request.uid);
         batch.update(userRef, {
           'plan': request.planName.toLowerCase(),
           'status': 'premium',
+          'expiryDate': Timestamp.fromDate(expiry),
         });
       }
 

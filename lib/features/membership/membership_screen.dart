@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import '../../core/theme/app_colors.dart';
+import '../profile/profile_provider.dart';
 import 'membership_provider.dart';
 import 'payment_dialog.dart';
 
@@ -17,86 +19,156 @@ class _MembershipScreenState extends ConsumerState<MembershipScreen> {
   @override
   Widget build(BuildContext context) {
     final pendingRequest = ref.watch(pendingMembershipRequestProvider);
+    final userAsync = ref.watch(userProvider);
 
     return Scaffold(
       backgroundColor: AppColors.bgDark,
       body: SafeArea(
-        child: Stack(
-          children: [
-            SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 24),
-                  _buildHeader(),
-                  const SizedBox(height: 32),
+        child: userAsync.when(
+          data: (user) => Stack(
+            children: [
+              SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const SizedBox(height: 24),
+                    _buildHeader(),
+                    const SizedBox(height: 32),
 
-                  // Pending Request Info
-                  pendingRequest.when(
-                    data: (request) {
-                      if (request == null) return const SizedBox.shrink();
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 24),
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: AppColors.neonGold.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                              color: AppColors.neonGold.withValues(alpha: 0.3)),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.info_outline_rounded,
-                                color: AppColors.neonGold),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                'You have a pending upgrade request for ${request.planName}. Please wait for admin approval.',
-                                style: const TextStyle(
-                                    color: Colors.white, fontSize: 13),
-                              ),
+                    // Active Membership Info
+                    if (user != null && user.isPremium)
+                      _buildActiveMembershipCard(user),
+
+                    // Pending Request Info
+                    if (user == null || !user.isPremium)
+                      pendingRequest.when(
+                        data: (request) {
+                          if (request == null) return const SizedBox.shrink();
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 24),
+                            padding: const EdgeInsets.all(16),
+                            decoration: BoxDecoration(
+                              color: AppColors.neonGold.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                  color: AppColors.neonGold
+                                      .withValues(alpha: 0.3)),
                             ),
-                          ],
-                        ),
-                      );
-                    },
-                    loading: () => const SizedBox.shrink(),
-                    error: (_, __) => const SizedBox.shrink(),
-                  ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.info_outline_rounded,
+                                    color: AppColors.neonGold),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    'You have a pending upgrade request for ${request.planName}. Please wait for admin approval.',
+                                    style: const TextStyle(
+                                        color: Colors.white, fontSize: 13),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                        loading: () => const SizedBox.shrink(),
+                        error: (_, __) => const SizedBox.shrink(),
+                      ),
 
-                  _buildPlanToggle(),
-                  const SizedBox(height: 32),
-                  _buildPlanCards(),
-                  const SizedBox(height: 40),
-                  _buildBenefitsBar(),
-                  const SizedBox(height: 100), // Space for bottom nav
-                ],
-              ),
-            ),
+                    if (user == null || !user.isPremium) ...[
+                      _buildPlanToggle(),
+                      const SizedBox(height: 32),
+                      _buildPlanCards(),
+                      const SizedBox(height: 40),
+                    ],
 
-            // Notification FAB (Consistent with Home)
-            Positioned(
-              bottom: 100,
-              right: 20,
-              child: Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                    color: AppColors.bgDark,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: AppColors.neonGold, width: 1.5),
-                    boxShadow: [
-                      BoxShadow(
-                        color: AppColors.neonGold.withValues(alpha: 0.2),
-                        blurRadius: 10,
-                      )
-                    ]),
-                child: const Icon(Icons.notifications_none_rounded,
-                    color: AppColors.neonGold, size: 28),
+                    _buildBenefitsBar(),
+                    const SizedBox(height: 100), // Space for bottom nav
+                  ],
+                ),
               ),
-            ),
-          ],
+
+              // // Notification FAB (Consistent with Home)
+              // Positioned(
+              //   bottom: 100,
+              //   right: 20,
+              //   child: Container(
+              //     padding: const EdgeInsets.all(12),
+              //     decoration: BoxDecoration(
+              //         color: AppColors.bgDark,
+              //         shape: BoxShape.circle,
+              //         border: Border.all(color: AppColors.neonGold, width: 1.5),
+              //         boxShadow: [
+              //           BoxShadow(
+              //             color: AppColors.neonGold.withValues(alpha: 0.2),
+              //             blurRadius: 10,
+              //           )
+              //         ]),
+              //     child: const Icon(Icons.notifications_none_rounded,
+              //         color: AppColors.neonGold, size: 28),
+              //   ),
+              // ),
+            ],
+          ),
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (err, _) => Center(child: Text('Error: $err')),
         ),
+      ),
+    );
+  }
+
+  Widget _buildActiveMembershipCard(user) {
+    final expiryStr = user.expiryDate != null
+        ? DateFormat('MMM dd, yyyy').format(user.expiryDate!)
+        : 'Lifetime';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 32),
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            AppColors.neonPurple.withValues(alpha: 0.2),
+            AppColors.bgDarkCard
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: AppColors.neonPurple.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        children: [
+          const Icon(Icons.workspace_premium,
+              color: AppColors.neonPurple, size: 48),
+          const SizedBox(height: 16),
+          Text(
+            '${user.plan.toUpperCase()} Member',
+            style: const TextStyle(
+                color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Your premium subscription is active',
+            style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
+          ),
+          const SizedBox(height: 24),
+          const Divider(color: Colors.white10),
+          const SizedBox(height: 16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Valid Until',
+                  style:
+                      TextStyle(color: AppColors.textSecondary, fontSize: 14)),
+              Text(expiryStr,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.bold)),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -130,7 +202,7 @@ class _MembershipScreenState extends ConsumerState<MembershipScreen> {
             color: Colors.white.withValues(alpha: 0.05),
             shape: BoxShape.circle,
           ),
-          child: const Icon(Icons.settings_outlined,
+          child: const Icon(Icons.notifications_none_rounded,
               color: Colors.white, size: 24),
         ),
       ],
@@ -183,35 +255,31 @@ class _MembershipScreenState extends ConsumerState<MembershipScreen> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Platinum Plan
-        Expanded(
-          child: _buildPlanCard(
-            title: '1 Month',
-            price: '₹999',
-            period: '/ Month',
-            subtext: 'Billed every month',
-            features: [
-              'Options Trading\nCalls',
-              'Personal Guidance',
-              'WhatsApp Support'
-            ],
-            themeColor: AppColors.neonPurple,
-            buttonText: 'Get\nPlatinum',
-            isMostPopular: true,
-          ),
-        ),
-        const SizedBox(width: 16),
         // Gold Plan
         Expanded(
           child: _buildPlanCard(
-            title: '3 Months',
+            title: 'GOLD',
+            price: '₹999',
+            period: '/ Month',
+            subtext: 'Billed every month',
+            features: ['Premium Tips', 'Personal Guidance', 'No Ads'],
+            themeColor: AppColors.neonGold,
+            buttonText: 'Get\nGold',
+            isMostPopular: false,
+          ),
+        ),
+        const SizedBox(width: 16),
+        // Platinum Plan
+        Expanded(
+          child: _buildPlanCard(
+            title: 'PLATINUM',
             price: '₹1499',
             period: '/ 3 Months',
             subtext: '(₹499 / Month)',
-            features: ['Premium Tips', 'No Ads', 'Swing Picks'],
-            themeColor: AppColors.neonGold,
-            buttonText: 'Get Gold\nPlan',
-            isMostPopular: false,
+            features: ['Options Trading', 'Priority Support', 'Swing Picks'],
+            themeColor: AppColors.neonPurple,
+            buttonText: 'Get\nPlatinum',
+            isMostPopular: true,
           ),
         ),
       ],

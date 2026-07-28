@@ -9,6 +9,8 @@ import '../../core/network/api_client.dart';
 
 import '../membership/membership_dialog.dart';
 
+import '../profile/profile_provider.dart';
+
 class TipsScreen extends ConsumerStatefulWidget {
   const TipsScreen({super.key});
 
@@ -30,6 +32,8 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
   Widget build(BuildContext context) {
     final homeState = ref.watch(homeProvider);
     final authState = ref.watch(authControllerProvider);
+    final userAsync = ref.watch(userProvider);
+    final isPremium = userAsync.value?.isPremium ?? false;
     final allTips = homeState.tips;
 
     // Filter tips based on selected category
@@ -114,33 +118,64 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
             const SizedBox(height: 20),
 
             Expanded(
-              child: tips.isEmpty
-                  ? const Center(child: CircularProgressIndicator())
-                  : ListView.separated(
-                      padding: const EdgeInsets.fromLTRB(
-                          20, 0, 20, 120), // Added bottom padding
-                      itemCount: tips.length + 2, // Banner + Tips + Ad
-                      separatorBuilder: (context, index) =>
-                          const SizedBox(height: 24),
-                      itemBuilder: (context, index) {
-                        if (index == 0) return _buildMembershipBanner();
+              child: homeState.isLoading
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                          color: AppColors.neonPurple))
+                  : tips.isEmpty
+                      ? Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(Icons.lightbulb_outline_rounded,
+                                  size: 64,
+                                  color: Colors.white.withValues(alpha: 0.1)),
+                              const SizedBox(height: 16),
+                              Text(
+                                'No $_selectedCategory tips available',
+                                style: const TextStyle(
+                                    color: AppColors.textSecondary,
+                                    fontSize: 16),
+                              ),
+                              const SizedBox(height: 8),
+                              const Text(
+                                'Check back later for new opportunities',
+                                style: TextStyle(
+                                    color: AppColors.textMuted, fontSize: 13),
+                              ),
+                            ],
+                          ),
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 120),
+                          itemCount: tips.length +
+                              (isPremium ? 1 : 2), // Banner + Tips + Ad
+                          separatorBuilder: (context, index) =>
+                              const SizedBox(height: 24),
+                          itemBuilder: (context, index) {
+                            if (index == 0) return _buildMembershipBanner();
 
-                        // Insert Ad at index 2
-                        if (index == 2) return _buildAdPlaceholder();
+                            // If Premium, hide ad at index 2
+                            if (!isPremium && index == 2) {
+                              return _buildAdPlaceholder();
+                            }
 
-                        final tipIndex = index > 2 ? index - 2 : index - 1;
-                        if (tipIndex >= tips.length)
-                          return const SizedBox(height: 80);
+                            final tipIndex = isPremium
+                                ? index - 1
+                                : (index > 2 ? index - 2 : index - 1);
 
-                        final tip = tips[tipIndex];
-                        final quote = homeState.quotes[tip.company];
-                        return _buildTipCard(
-                          tip: tip,
-                          quote: quote,
-                          isAdmin: authState.isAdmin,
-                        );
-                      },
-                    ),
+                            if (tipIndex >= tips.length)
+                              return const SizedBox(height: 80);
+
+                            final tip = tips[tipIndex];
+                            final quote = homeState.quotes[tip.company];
+                            return _buildTipCard(
+                              tip: tip,
+                              quote: quote,
+                              isAdmin: authState.isAdmin,
+                            );
+                          },
+                        ),
             ),
           ],
         ),
@@ -366,14 +401,14 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
         labelStyle:
             const TextStyle(color: AppColors.textSecondary, fontSize: 13),
         hintStyle:
-            TextStyle(color: Colors.white.withOpacity(0.2), fontSize: 13),
+            TextStyle(color: Colors.white.withValues(alpha: 0.2), fontSize: 13),
         filled: true,
-        fillColor: Colors.white.withOpacity(0.05),
+        fillColor: Colors.white.withValues(alpha: 0.05),
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.white.withOpacity(0.1)),
+          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.1)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
@@ -381,7 +416,7 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
         ),
         disabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.white.withOpacity(0.05)),
+          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.05)),
         ),
       ),
     );

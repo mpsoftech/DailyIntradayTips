@@ -19,6 +19,8 @@ class UserModel {
     required this.picksFollowed,
   });
 
+  bool get isPremium => plan.toLowerCase() == 'premium' || status.toLowerCase() == 'admin';
+
   factory UserModel.fromJson(Map<String, dynamic> json) {
     return UserModel(
       uid: json['uid'] ?? '',
