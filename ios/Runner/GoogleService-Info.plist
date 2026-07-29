@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>ANDROID_CLIENT_ID</key>
+	<string>110659028570-0p6qlabc2d76jq4tf249halgqde47muq.apps.googleusercontent.com</string>
+	<key>API_KEY</key>
+	<string>AIzaSyCOPf2R2XA7Oypw9EITvmDwykhxrL7b5y8</string>
+	<key>GCM_SENDER_ID</key>
+	<string>110659028570</string>
+	<key>PLIST_VERSION</key>
+	<string>1</string>
+	<key>BUNDLE_ID</key>
+	<string>com.mpcreativesoftware.dit</string>
+	<key>PROJECT_ID</key>
+	<string>dit-app-dad7d</string>
+	<key>STORAGE_BUCKET</key>
+	<string>dit-app-dad7d.appspot.com</string>
+	<key>IS_ADS_ENABLED</key>
+	<false></false>
+	<key>IS_ANALYTICS_ENABLED</key>
+	<false></false>
+	<key>IS_APPINVITE_ENABLED</key>
+	<true></true>
+	<key>IS_GCM_ENABLED</key>
+	<true></true>
+	<key>IS_SIGNIN_ENABLED</key>
+	<true></true>
+	<key>GOOGLE_APP_ID</key>
+	<string>1:110659028570:ios:9fc3dfb5dede234642fa63</string>
+	<key>DATABASE_URL</key>
+	<string>https://dit-app-dad7d.firebaseio.com</string>
+</dict>
+</plist>

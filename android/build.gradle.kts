@@ -14,6 +14,13 @@ subprojects {
 }
 
 subprojects {
+    afterEvaluate {
+        val extension = extensions.findByName("android") as? com.android.build.gradle.BaseExtension
+        extension?.apply {
+            compileSdkVersion(37)
+        }
+    }
+
     plugins.withId("com.android.library") {
         if (!plugins.hasPlugin("org.jetbrains.kotlin.android") && !plugins.hasPlugin("kotlin-android")) {
             apply(plugin = "org.jetbrains.kotlin.android")

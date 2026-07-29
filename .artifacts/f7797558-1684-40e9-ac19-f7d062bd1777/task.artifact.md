@@ -1,0 +1,5 @@
+- [x] Restore usage descriptions in `ios/Runner/Info.plist`
+- [x] Add URL Scheme to `ios/Runner/Info.plist`
+- [x] Add `FirebaseAppDelegateProxyEnabled` to `ios/Runner/Info.plist`
+- [x] Fix Phone Auth crash using App-specific URL scheme
+- [ ] Verify build and run

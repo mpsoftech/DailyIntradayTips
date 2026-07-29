@@ -2,7 +2,6 @@ import 'package:dit_flutter/features/trustBox/trustbox_screen.dart';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
 import '../tips/tips_screen.dart';
-import '../ipo/ipo_screen.dart';
 import '../membership/membership_screen.dart';
 import '../profile/profile_screen.dart';
 import 'home_screen.dart';

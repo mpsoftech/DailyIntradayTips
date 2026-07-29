@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -6,7 +5,6 @@ import '../../features/splash/splash_screen.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/otp_screen.dart';
 import '../../features/home/home_shell.dart';
-import '../../features/admin/admin_home_screen.dart';
 import 'auth_state.dart';
 
 /// Ports the Navigation Component graph (MainActivity + fragments,git
