@@ -1,0 +1,6 @@
+- [x] Fix FCM Payload Structure in `functions/index.js`
+- [x] Deploy Firebase Functions
+    - [x] Run `firebase deploy --only functions`
+- [x] Verify Deployment
+    - [x] Check Firebase console for successful deployment (Success!)
+    - [x] Verify triggers are active without payload errors

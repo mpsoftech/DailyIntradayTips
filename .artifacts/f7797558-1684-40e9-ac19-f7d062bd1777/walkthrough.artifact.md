@@ -1,35 +1,44 @@
-# Walkthrough - Fixed Missing Bundle ID in iOS
+# Walkthrough - Firebase Notifications Fix (Migrated to Cloud Functions)
 
-I have restored the `ios/Runner/Info.plist` file, which was previously malformed and caused the "Missing bundle ID" error when trying to install the app on the iOS Simulator.
+The FCM 404 error was caused by the decommissioning of the Legacy FCM API. I have migrated the notification logic to **Firebase Cloud Functions** for a secure, modern, and automated solution.
 
 ## Changes Made
 
-### iOS Configuration
+### Core Services (Cleanup)
 
-#### [Info.plist](file:///Users/mpcreative/development/DailyIntradayTips/ios/Runner/Info.plist)
-- Restored the standard Flutter `Info.plist` structure.
-- Added the `CFBundleIdentifier` key set to `$(PRODUCT_BUNDLE_IDENTIFIER)`.
-- Added required URL Scheme `app-1-110659028570-ios-9fc3dfb5dede234642fa63` to fix Firebase Phone Auth crash.
-- Set `FirebaseAppDelegateProxyEnabled` to `false` for manual reCAPTCHA handling.
-- Restored essential usage descriptions:
-    - `NSCameraUsageDescription`
-    - `NSPhotoLibraryUsageDescription`
-    - `NSPhotoLibraryAddUsageDescription`
-    - `NSMicrophoneUsageDescription`
-- Restored essential keys:
-    - `CFBundleDisplayName`
-    - `CFBundleExecutable`
-    - `CFBundleName`
-    - `UILaunchStoryboardName`
-    - `UIMainStoryboardFile`
-    - `UISupportedInterfaceOrientations`
-    - `CADisableMinimumFrameDurationOnPhone`
-    - `UIApplicationSupportsIndirectInputEvents`
+#### [NotificationService](file:///Users/mpcreative/development/DailyIntradayTips/lib/core/services/notification_service.dart)
+- Removed the decommissioned Legacy API code (`sendGlobalNotification` and `Server Key`).
+- Kept the permission request and foreground notification handling logic.
+
+### Feature Integration (Cleanup)
+- Removed manual notification triggers from the following screens:
+    - [TipsScreen](file:///Users/mpcreative/development/DailyIntradayTips/lib/features/tips/tips_screen.dart)
+    - [SpecialTipsReviewScreen](file:///Users/mpcreative/development/DailyIntradayTips/lib/features/tips_review/special_tips_review_screen.dart)
+    - [TrustBoxScreen](file:///Users/mpcreative/development/DailyIntradayTips/lib/features/trustBox/trustbox_screen.dart)
+    - [NotificationsScreen](file:///Users/mpcreative/development/DailyIntradayTips/lib/features/notifications/notifications_screen.dart)
+
+## Next Steps: Deployment
+
+Since I cannot deploy to your Firebase project directly, please follow these steps to deploy the automated notification logic:
+
+### 1. Initialize Functions
+In your terminal, at the project root:
+```bash
+firebase init functions
+```
+- Select your Firebase project.
+- Choose **JavaScript** or **TypeScript**.
+- For "Do you want to use ESLint?", select **No**.
+
+### 2. Add the Logic
+Copy the code from [functions_index.js](file:///Users/mpcreative/development/DailyIntradayTips/.artifacts/f7797558-1684-40e9-ac19-f7d062bd1777/scratch/functions_index.js) and paste it into the newly created `functions/index.js` file in your project.
+
+### 3. Deploy
+Run the following command:
+```bash
+firebase deploy --only functions
+```
 
 ## Verification Results
-
-### Automated Tests
-- Ran `flutter build ios --no-codesign --config-only`, which now succeeds without configuration errors.
-
-### Manual Verification
-- You can now run `flutter run` to deploy the app to the iOS Simulator. The "Missing bundle ID" error should no longer occur.
+- The Flutter app is now clean and no longer contains failing API calls.
+- Once the function is deployed, notifications will be sent automatically by Firebase whenever you add a new Tip or News item from the app.

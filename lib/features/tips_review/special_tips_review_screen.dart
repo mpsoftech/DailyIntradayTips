@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/router/auth_state.dart';
 import '../../core/network/api_client.dart';
+import '../../core/services/notification_service.dart';
 import '../../core/models/trust_box_item.dart';
 
 class SpecialTipsReviewScreen extends ConsumerStatefulWidget {
@@ -272,6 +273,7 @@ class _SpecialTipsReviewScreenState
 
     try {
       await ApiClient.instance.saveSpecialTipsReviewItem(item);
+
       _messageController.clear();
       _scrollToBottom();
     } catch (e) {

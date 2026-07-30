@@ -1,5 +1,8 @@
-- [x] Restore usage descriptions in `ios/Runner/Info.plist`
-- [x] Add URL Scheme to `ios/Runner/Info.plist`
-- [x] Add `FirebaseAppDelegateProxyEnabled` to `ios/Runner/Info.plist`
-- [x] Fix Phone Auth crash using App-specific URL scheme
-- [ ] Verify build and run
+- [x] Implement `NotificationService` (Permissions and Foreground handling)
+- [/] Cleanup redundant client-side notification triggers
+    - [ ] `lib/core/services/notification_service.dart` (Remove `sendGlobalNotification`)
+    - [ ] `lib/features/tips/tips_screen.dart`
+    - [ ] `lib/features/tips_review/special_tips_review_screen.dart`
+    - [ ] `lib/features/trustBox/trustbox_screen.dart`
+    - [ ] `lib/features/notifications/notifications_screen.dart`
+- [ ] Provide deployment instructions for Cloud Functions

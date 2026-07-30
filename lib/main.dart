@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'firebase_options.dart';
 import 'app.dart';
 import 'core/services/background_service.dart';
+import 'core/services/notification_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -14,6 +15,10 @@ Future<void> main() async {
       options: DefaultFirebaseOptions.currentPlatform,
     ).timeout(const Duration(seconds: 10));
     print("Firebase initialized successfully");
+
+    // Initialize notification service
+    print("Initializing NotificationService...");
+    await NotificationService.instance.init();
   } catch (e) {
     print("Firebase initialization error or timeout: $e");
   }

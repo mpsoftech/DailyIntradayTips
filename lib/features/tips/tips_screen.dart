@@ -6,6 +6,7 @@ import '../home/home_provider.dart';
 import '../../core/models/tip.dart';
 import '../../core/router/auth_state.dart';
 import '../../core/network/api_client.dart';
+import '../../core/services/notification_service.dart';
 
 import '../membership/membership_dialog.dart';
 

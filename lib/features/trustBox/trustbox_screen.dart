@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/router/auth_state.dart';
 import '../../core/network/api_client.dart';
+import '../../core/services/notification_service.dart';
 import 'trustbox_provider.dart';
 import '../../core/models/trust_box_item.dart';
 
