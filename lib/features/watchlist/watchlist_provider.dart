@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../core/network/api_client.dart';
 import '../../core/models/stock_item.dart';
 import '../../core/network/market_data_service.dart';
 import '../../core/router/auth_state.dart';
@@ -62,7 +63,7 @@ class WatchlistNotifier extends StateNotifier<WatchlistState> {
 
     final auth = _ref.read(authControllerProvider);
     if (auth.isLoggedIn && auth.uid != null) {
-      _firestoreSubscription = FirebaseFirestore.instance
+      _firestoreSubscription = ApiClient.instance
           .collection('Users')
           .doc(auth.uid)
           .collection('Watchlist')
@@ -117,7 +118,7 @@ class WatchlistNotifier extends StateNotifier<WatchlistState> {
     if (currentSymbols.contains(symbol)) {
       currentSymbols.remove(symbol);
       if (auth.isLoggedIn && auth.uid != null) {
-        await FirebaseFirestore.instance
+        await ApiClient.instance
             .collection('Users')
             .doc(auth.uid)
             .collection('Watchlist')
@@ -127,7 +128,7 @@ class WatchlistNotifier extends StateNotifier<WatchlistState> {
     } else {
       currentSymbols.add(symbol);
       if (auth.isLoggedIn && auth.uid != null) {
-        await FirebaseFirestore.instance
+        await ApiClient.instance
             .collection('Users')
             .doc(auth.uid)
             .collection('Watchlist')

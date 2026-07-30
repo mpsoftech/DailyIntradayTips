@@ -1,16 +1,6 @@
-- [ ] Force `compileSdk 37` and `org.jetbrains.kotlin.android` application in `android/build.gradle.kts`
-- [ ] Fix corrupted Firebase dependency coordinates in subprojects:
-    - [ ] `cloud_firestore`
-    - [ ] `firebase_analytics`
-    - [ ] `firebase_auth`
-    - [ ] `firebase_core`
-    - [ ] `firebase_crashlytics`
-    - [ ] `firebase_database`
-    - [ ] `firebase_messaging`
-    - [ ] `firebase_remote_config`
-    - [ ] `firebase_storage`
-- [ ] Fix corrupted Kotlin test dependency coordinates:
-    - [ ] `in_app_review`
-    - [ ] `workmanager_android`
-- [ ] Verify build with `gradle_assemble_all`
-- [ ] Final `gradle_sync`
+- [x] Apply Crashlytics plugin in `app/build.gradle.kts`
+- [x] Update Firebase BoM to `34.16.0`
+- [x] Verify changes (Crashlytics)
+- [x] Create `android/app/proguard-rules.pro` with WorkManager keep rules
+- [x] Update `app/build.gradle.kts` to use `proguard-rules.pro` in release build
+- [x] Verify Proguard configuration

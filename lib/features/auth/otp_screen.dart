@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pinput/pinput.dart';
+import '../../core/network/api_client.dart';
 import '../../core/router/auth_state.dart';
 import '../../core/theme/app_colors.dart';
 
@@ -47,8 +48,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
 
       if (user != null) {
         // 3. Save/Update User in Firestore
-        final userDoc =
-            FirebaseFirestore.instance.collection('Users').doc(user.uid);
+        final userDoc = ApiClient.instance.collection('Users').doc(user.uid);
 
         final docSnapshot = await userDoc.get();
 

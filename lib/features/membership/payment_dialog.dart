@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/network/api_client.dart';
 import '../../core/theme/app_colors.dart';
 import '../profile/profile_provider.dart';
 
@@ -33,7 +34,7 @@ class PaymentDialog extends ConsumerWidget {
     }
 
     try {
-      await FirebaseFirestore.instance.collection('MembershipRequests').add({
+      await ApiClient.instance.collection('MembershipRequests').add({
         'uid': user.uid,
         'userName': user.name,
         'phone': user.phone,

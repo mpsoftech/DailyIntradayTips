@@ -1,28 +1,41 @@
-# Implementation Plan - Fix FCM Payload Structure
+# Implementation Plan - Integrate Logo into App and Notifications
 
-The recently deployed Cloud Functions are failing because the `sound` field is incorrectly placed inside the generic `notification` object. In FCM v1, `sound` must be specified within platform-specific configurations (Android and APNs).
+The user wants to use a specific logo image in the app. Based on the request "sent on app", this likely includes both the app's visual identity (Splash Screen) and push notifications.
 
 ## User Review Required
 
-> [!NOTE]
-> This change only affects the Cloud Functions code and does not require any changes to the Flutter app.
+> [!IMPORTANT]
+> To include an image in push notifications, FCM requires a **public URL**.
+> 1. Please provide a public URL for the logo image.
+> 2. Confirm if you also want this logo to be used on the **Splash Screen** instead of the current "DIT" text.
 
 ## Proposed Changes
 
 ### [Cloud Functions]
 
 #### [MODIFY] [index.js](file:///Users/mpcreative/development/DailyIntradayTips/functions/index.js)
-Update all 4 notification functions (`ontipcreated`, `ontrustboxcreated`, `onspecialtipsreviewcreated`, `onnewscreated`) to:
-1. Remove `sound: "default"` from the `notification` block.
-2. Add an `android` block with `notification: { sound: "default" }`.
-3. Add an `apns` block with `payload: { aps: { sound: "default" } }`.
+Update the notification payloads to include the `image` field using the provided URL.
+- Add `image` to the common `notification` block.
+- Add `imageUrl` to the `android.notification` block.
+- Add `image` to `apns.fcm_options`.
+
+### [Flutter App]
+
+#### [NEW] `assets/images/logo.png`
+Place the logo image in the project assets (once provided/uploaded).
+
+#### [MODIFY] [pubspec.yaml](file:///Users/mpcreative/development/DailyIntradayTips/pubspec.yaml)
+Register the new logo asset.
+
+#### [MODIFY] [splash_screen.dart](file:///Users/mpcreative/development/DailyIntradayTips/lib/features/splash/splash_screen.dart)
+Replace the text-based logo ("DIT") with an `Image.asset('assets/images/logo.png')`.
 
 ## Verification Plan
 
 ### Automated Tests
-- Run `firebase deploy --only functions` to redeploy the corrected triggers.
-- Check Cloud Functions logs in the Firebase Console to ensure no more "Invalid JSON payload" errors occur when triggers fire.
+- Deploy Cloud Functions and verify they fire correctly with the new image field.
+- Build the Flutter app and verify the Splash Screen displays the logo.
 
 ### Manual Verification
-1. Trigger one of the functions (e.g., by adding a Tip in the app).
-2. Confirm the notification is delivered to a device with sound.
+1. Open the app and verify the new Splash Screen logo.
+2. Trigger a notification (e.g., add a News item) and verify the image appears in the notification drawer.

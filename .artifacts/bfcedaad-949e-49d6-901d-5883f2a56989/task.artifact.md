@@ -1,0 +1,4 @@
+- [x] Add Crashlytics plugin to `android/settings.gradle.kts`
+- [x] Apply Crashlytics plugin and add dependency in `android/app/build.gradle.kts`
+- [x] Verify build with `./gradlew :app:assembleDebug`
+- [x] Create walkthrough

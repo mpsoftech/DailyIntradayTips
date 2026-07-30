@@ -1,4 +1,6 @@
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_database/firebase_database.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'firebase_options.dart';
@@ -15,6 +17,14 @@ Future<void> main() async {
       options: DefaultFirebaseOptions.currentPlatform,
     ).timeout(const Duration(seconds: 10));
     print("Firebase initialized successfully");
+
+    if (kReleaseMode) {
+      await FirebaseDatabase.instance.ref('Live/app_config/status').set('Live');
+      print("Database status set to Live (Release Mode)");
+    } else {
+      await FirebaseDatabase.instance.ref('Dev/app_config/status').set('Dev');
+      print("Database status set to Dev (Debug Mode)");
+    }
 
     // Initialize notification service
     print("Initializing NotificationService...");

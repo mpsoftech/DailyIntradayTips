@@ -32,23 +32,20 @@ class _SplashScreenState extends State<SplashScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ShaderMask(
-              shaderCallback: (bounds) => const LinearGradient(
-                colors: [AppColors.neonPurple, AppColors.neonCyan],
-              ).createShader(bounds),
-              child: const Text(
-                'DIT',
-                style: TextStyle(
-                  fontSize: 48,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
-              ),
+            Image.asset(
+              'assets/images/app_logo.png',
+              width: 150,
+              height: 150,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 24),
             const Text(
               'Daily Intraday Tips',
-              style: TextStyle(color: AppColors.textSecondary),
+              style: TextStyle(
+                color: AppColors.textPrimary,
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                letterSpacing: 1.2,
+              ),
             ),
           ],
         ),

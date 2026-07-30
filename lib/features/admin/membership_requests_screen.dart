@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import '../../core/network/api_client.dart';
 import '../../core/models/membership_request.dart';
 import '../../core/theme/app_colors.dart';
 
@@ -18,7 +19,7 @@ class MembershipRequestsScreen extends StatelessWidget {
             style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
       ),
       body: StreamBuilder<QuerySnapshot>(
-        stream: FirebaseFirestore.instance
+        stream: ApiClient.instance
             .collection('MembershipRequests')
             .orderBy('timestamp', descending: true)
             .snapshots(),
@@ -178,12 +179,11 @@ class MembershipRequestsScreen extends StatelessWidget {
   Future<void> _handleAction(
       BuildContext context, MembershipRequest request, String action) async {
     try {
-      final batch = FirebaseFirestore.instance.batch();
+      final batch = ApiClient.instance.firestore.batch();
 
       // 1. Update request status
-      final requestRef = FirebaseFirestore.instance
-          .collection('MembershipRequests')
-          .doc(request.id);
+      final requestRef =
+          ApiClient.instance.collection('MembershipRequests').doc(request.id);
       batch.update(requestRef, {'status': action});
 
       // 2. If approved, update user plan
@@ -198,8 +198,7 @@ class MembershipRequestsScreen extends StatelessWidget {
           expiry = DateTime(now.year, now.month + 1, now.day);
         }
 
-        final userRef =
-            FirebaseFirestore.instance.collection('Users').doc(request.uid);
+        final userRef = ApiClient.instance.collection('Users').doc(request.uid);
         batch.update(userRef, {
           'plan': request.planName.toLowerCase(),
           'status': 'premium',
