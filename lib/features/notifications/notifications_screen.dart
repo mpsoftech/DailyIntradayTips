@@ -61,10 +61,10 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
           onPressed: () => Navigator.pop(context),
         ),
         title: const Text(
-          'Notifications',
+          'News & Updates',
           style: TextStyle(
             color: Colors.white,
-            fontSize: 18,
+            fontSize: 20,
             fontWeight: FontWeight.bold,
           ),
         ),
@@ -122,130 +122,210 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
 
         final items = snapshot.data!.map((e) => NewsItem.fromJson(e)).toList();
 
-        return ListView.separated(
+        return ListView.builder(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
           itemCount: items.length,
-          separatorBuilder: (_, __) => const SizedBox(height: 16),
-          itemBuilder: (context, index) =>
-              _buildNotificationCard(items[index], isAdmin, category),
+          itemBuilder: (context, index) {
+            final item = items[index];
+            final prevItem = index > 0 ? items[index - 1] : null;
+            final showDivider = _shouldShowDateDivider(prevItem, item);
+
+            return Column(
+              children: [
+                if (showDivider) _buildDateDivider(item.dateTime),
+                _buildNewsCard(item, isAdmin, category),
+                const SizedBox(height: 16),
+              ],
+            );
+          },
         );
       },
     );
   }
 
-  Widget _buildNotificationCard(NewsItem item, bool isAdmin, String category) {
-    final isImage = item.type == 'image';
+  bool _shouldShowDateDivider(NewsItem? prevItem, NewsItem currentItem) {
+    if (prevItem == null) return true;
+    final prevDate = prevItem.dateTime;
+    final currentDate = currentItem.dateTime;
+    return prevDate.year != currentDate.year ||
+        prevDate.month != currentDate.month ||
+        prevDate.day != currentDate.day;
+  }
+
+  Widget _buildDateDivider(DateTime dateTime) {
+    String dateStr;
+    final now = DateTime.now();
+    final yesterday = DateTime.now().subtract(const Duration(days: 1));
+
+    if (dateTime.year == now.year &&
+        dateTime.month == now.month &&
+        dateTime.day == now.day) {
+      dateStr = 'Today';
+    } else if (dateTime.year == yesterday.year &&
+        dateTime.month == yesterday.month &&
+        dateTime.day == yesterday.day) {
+      dateStr = 'Yesterday';
+    } else {
+      dateStr = DateFormat('MMMM dd, yyyy').format(dateTime);
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 16),
+      child: Row(
+        children: [
+          const Expanded(child: Divider(color: Colors.white10)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(
+              dateStr,
+              style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold),
+            ),
+          ),
+          const Expanded(child: Divider(color: Colors.white10)),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildNewsCard(NewsItem item, bool isAdmin, String category) {
+    final hasImage = item.type == 'image' && item.imgUrl != null;
 
     return Container(
-      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFF161B22),
-        borderRadius: BorderRadius.circular(30),
+        color: AppColors.bgDarkCard,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
       ),
-      child: Stack(
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (isImage)
+          if (hasImage)
+            AspectRatio(
+              aspectRatio: 16 / 9,
+              child: Stack(
+                children: [
+                  Image.network(
+                    item.imgUrl!,
+                    width: double.infinity,
+                    height: double.infinity,
+                    fit: BoxFit.cover,
+                    loadingBuilder: (context, child, loadingProgress) {
+                      if (loadingProgress == null) return child;
+                      return Container(
+                        color: Colors.white.withValues(alpha: 0.05),
+                        child: const Center(
+                            child: CircularProgressIndicator(strokeWidth: 2)),
+                      );
+                    },
+                    errorBuilder: (_, __, ___) => Container(
+                      color: Colors.white.withValues(alpha: 0.05),
+                      child: const Center(
+                          child: Icon(Icons.broken_image, color: Colors.grey)),
+                    ),
+                  ),
+                  Positioned(
+                    top: 12,
+                    left: 12,
+                    child: _buildCategoryBadge(category),
+                  ),
+                  if (isAdmin)
+                    Positioned(
+                      top: 4,
+                      right: 4,
+                      child: IconButton(
+                        icon: const Icon(Icons.delete_forever_rounded,
+                            color: Colors.redAccent, size: 22),
+                        onPressed: () => _confirmDelete(category, item),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (!hasImage)
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _buildCategoryBadge(category),
+                      if (isAdmin)
+                        IconButton(
+                          icon: const Icon(Icons.delete_outline,
+                              color: AppColors.red, size: 20),
+                          onPressed: () => _confirmDelete(category, item),
+                          constraints: const BoxConstraints(),
+                          padding: EdgeInsets.zero,
+                        ),
+                    ],
+                  ),
+                if (!hasImage) const SizedBox(height: 12),
+                Text(
+                  item.content,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    height: 1.5,
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+                const SizedBox(height: 16),
                 Row(
                   children: [
-                    if (item.imgUrl != null)
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(12),
-                        child: Image.network(
-                          item.imgUrl!,
-                          width: 80,
-                          height: 60,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Container(
-                            width: 80,
-                            height: 60,
-                            color: Colors.white10,
-                            child: const Icon(Icons.broken_image,
-                                color: Colors.grey),
-                          ),
-                        ),
-                      )
-                    else
-                      Container(
-                        width: 80,
-                        height: 60,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.05),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(Icons.image_outlined,
-                            color: Colors.green, size: 30),
-                      ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            item.content, // Message accompanying the image
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 15,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Align(
-                            alignment: Alignment.bottomRight,
-                            child: Text(
-                              DateFormat('hh:mm a dd/MMM/yyyy')
-                                  .format(item.dateTime),
-                              style: const TextStyle(
-                                color: Colors.white24,
-                                fontSize: 10,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                )
-              else
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+                    const Icon(Icons.access_time_rounded,
+                        color: Colors.white24, size: 12),
+                    const SizedBox(width: 4),
                     Text(
-                      item.content,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w500,
-                        height: 1.4,
-                      ),
+                      DateFormat('hh:mm a').format(item.dateTime),
+                      style:
+                          const TextStyle(color: Colors.white24, fontSize: 10),
                     ),
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.bottomRight,
-                      child: Text(
-                        DateFormat('hh:mm a dd/MMM/yyyy').format(item.dateTime),
-                        style: const TextStyle(
-                          color: Colors.white24,
-                          fontSize: 10,
-                        ),
+                    const Spacer(),
+                    Text(
+                      'DAILY INTRADAY TIPS',
+                      style: TextStyle(
+                        color: AppColors.neonGold.withValues(alpha: 0.5),
+                        fontSize: 9,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1,
                       ),
                     ),
                   ],
                 ),
-            ],
-          ),
-          if (isAdmin)
-            Positioned(
-              top: -8,
-              right: -8,
-              child: IconButton(
-                icon: const Icon(Icons.delete_outline,
-                    color: AppColors.red, size: 18),
-                onPressed: () => _confirmDelete(category, item),
-              ),
+              ],
             ),
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildCategoryBadge(String category) {
+    final isApp = category == 'AppNews';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: (isApp ? AppColors.neonBlue : AppColors.neonPurple)
+            .withValues(alpha: 0.2),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: (isApp ? AppColors.neonBlue : AppColors.neonPurple)
+              .withValues(alpha: 0.5),
+        ),
+      ),
+      child: Text(
+        isApp ? 'APP UPDATE' : 'MARKET NEWS',
+        style: TextStyle(
+          color: isApp ? AppColors.neonBlue : AppColors.neonPurple,
+          fontSize: 9,
+          fontWeight: FontWeight.bold,
+        ),
       ),
     );
   }

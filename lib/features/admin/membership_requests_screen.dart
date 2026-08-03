@@ -1,6 +1,8 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:photo_view/photo_view.dart';
 import '../../core/network/api_client.dart';
 import '../../core/models/membership_request.dart';
 import '../../core/theme/app_colors.dart';
@@ -12,46 +14,115 @@ class MembershipRequestsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bgDark,
-      appBar: AppBar(
-        backgroundColor: Colors.transparent,
-        elevation: 0,
-        title: const Text('Membership Requests',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-      ),
       body: StreamBuilder<QuerySnapshot>(
         stream: ApiClient.instance
             .collection('MembershipRequests')
             .orderBy('timestamp', descending: true)
             .snapshots(),
         builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return Center(child: Text('Error: ${snapshot.error}'));
-          }
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
+          final int count = snapshot.hasData ? snapshot.data!.docs.length : 0;
 
-          final requests = snapshot.data!.docs
-              .map((doc) => MembershipRequest.fromFirestore(doc))
-              .toList();
-
-          if (requests.isEmpty) {
-            return const Center(
-                child: Text('No pending requests',
-                    style: TextStyle(color: AppColors.textSecondary)));
-          }
-
-          return ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: requests.length,
-            separatorBuilder: (context, index) => const SizedBox(height: 16),
-            itemBuilder: (context, index) {
-              final request = requests[index];
-              return _buildRequestCard(context, request);
-            },
+          return Scaffold(
+            backgroundColor: Colors.transparent,
+            appBar: AppBar(
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              title: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Membership Requests',
+                      style: TextStyle(
+                          color: Colors.white, fontWeight: FontWeight.bold)),
+                  Text(
+                    'Total: $count',
+                    style: const TextStyle(
+                        color: AppColors.textSecondary, fontSize: 12),
+                  ),
+                ],
+              ),
+              actions: [
+                IconButton(
+                  icon: const Icon(Icons.refresh, color: AppColors.neonGold),
+                  onPressed: () {
+                    (context as Element).markNeedsBuild();
+                  },
+                ),
+              ],
+            ),
+            body: _buildBody(context, snapshot),
           );
         },
       ),
+    );
+  }
+
+  Widget _buildBody(
+      BuildContext context, AsyncSnapshot<QuerySnapshot> snapshot) {
+    if (snapshot.hasError) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.error_outline, color: Colors.red, size: 48),
+              const SizedBox(height: 16),
+              Text(
+                'Firestore Error: ${snapshot.error}',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Colors.white70),
+              ),
+              const SizedBox(height: 16),
+              ElevatedButton(
+                onPressed: () => (context as Element).markNeedsBuild(),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.neonGold,
+                  foregroundColor: Colors.black,
+                ),
+                child: const Text('Retry'),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'If this is a "FAILED_PRECONDITION" error, you need to create a Firestore index for MembershipRequests.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppColors.textMuted, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (snapshot.connectionState == ConnectionState.waiting) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
+    final requests = snapshot.data!.docs
+        .map((doc) => MembershipRequest.fromFirestore(doc))
+        .toList();
+
+    if (requests.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.inbox_outlined,
+                color: AppColors.textMuted.withOpacity(0.5), size: 64),
+            const SizedBox(height: 16),
+            const Text('No membership requests found',
+                style: TextStyle(color: AppColors.textSecondary)),
+          ],
+        ),
+      );
+    }
+
+    return ListView.separated(
+      padding: const EdgeInsets.all(16),
+      itemCount: requests.length,
+      separatorBuilder: (context, index) => const SizedBox(height: 16),
+      itemBuilder: (context, index) {
+        final request = requests[index];
+        return _buildRequestCard(context, request);
+      },
     );
   }
 
@@ -106,6 +177,32 @@ class MembershipRequestsScreen extends StatelessWidget {
             style:
                 const TextStyle(color: AppColors.textSecondary, fontSize: 14),
           ),
+          if (request.paymentScreenshot != null &&
+              request.paymentScreenshot!.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            GestureDetector(
+              onTap: () => _showFullImage(context, request.paymentScreenshot!),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: CachedNetworkImage(
+                  imageUrl: request.paymentScreenshot!,
+                  height: 150,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  placeholder: (context, url) => Container(
+                    height: 150,
+                    color: Colors.white.withOpacity(0.05),
+                    child: const Center(child: CircularProgressIndicator()),
+                  ),
+                  errorWidget: (context, url, error) => Container(
+                    height: 150,
+                    color: Colors.white.withOpacity(0.05),
+                    child: const Icon(Icons.error, color: Colors.red),
+                  ),
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -124,6 +221,32 @@ class MembershipRequestsScreen extends StatelessWidget {
               ),
             ],
           ),
+          if (request.status == 'approved' && request.expiryDate != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: AppColors.neonGreen.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                    color: AppColors.neonGreen.withValues(alpha: 0.2)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.event_available,
+                      color: AppColors.neonGreen, size: 16),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Expires: ${DateFormat('MMM dd, yyyy').format(request.expiryDate!)}',
+                    style: const TextStyle(
+                        color: AppColors.neonGreen,
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
+            ),
+          ],
           if (isPending) ...[
             const SizedBox(height: 20),
             const Divider(color: Colors.white10),
@@ -179,6 +302,7 @@ class MembershipRequestsScreen extends StatelessWidget {
   Future<void> _handleAction(
       BuildContext context, MembershipRequest request, String action) async {
     try {
+      debugPrint('Handling action $action for request ${request.id}');
       final batch = ApiClient.instance.firestore.batch();
 
       // 1. Update request status
@@ -186,19 +310,19 @@ class MembershipRequestsScreen extends StatelessWidget {
           ApiClient.instance.collection('MembershipRequests').doc(request.id);
       batch.update(requestRef, {'status': action});
 
-      // 2. If approved, update user plan
+      // 2. If approved, update user plan and request record
       if (action == 'approved') {
         final now = DateTime.now();
-        DateTime expiry;
+        final bool isPlatinum = request.planName.toUpperCase() == 'PLATINUM';
+        final expiry =
+            DateTime(now.year, now.month + (isPlatinum ? 3 : 1), now.day);
 
-        if (request.planName.toUpperCase() == 'PLATINUM') {
-          expiry = DateTime(now.year, now.month + 3, now.day);
-        } else {
-          // Default to 1 month for GOLD or others
-          expiry = DateTime(now.year, now.month + 1, now.day);
-        }
+        // Update the request record itself with the expiry date
+        batch.update(requestRef, {'expiryDate': Timestamp.fromDate(expiry)});
 
         final userRef = ApiClient.instance.collection('Users').doc(request.uid);
+        debugPrint(
+            'Updating user ${request.uid} to premium plan ${request.planName}');
         batch.update(userRef, {
           'plan': request.planName.toLowerCase(),
           'status': 'premium',
@@ -207,6 +331,8 @@ class MembershipRequestsScreen extends StatelessWidget {
       }
 
       await batch.commit();
+      debugPrint(
+          'Successfully committed action $action for request ${request.id}');
 
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -214,11 +340,33 @@ class MembershipRequestsScreen extends StatelessWidget {
         );
       }
     } catch (e) {
+      debugPrint('Error in _handleAction: $e');
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Error: $e')),
         );
       }
     }
+  }
+
+  void _showFullImage(BuildContext context, String imageUrl) {
+    if (imageUrl.isEmpty) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(
+            backgroundColor: Colors.black,
+            iconTheme: const IconThemeData(color: Colors.white),
+          ),
+          body: PhotoView(
+            imageProvider: CachedNetworkImageProvider(imageUrl),
+            minScale: PhotoViewComputedScale.contained,
+            maxScale: PhotoViewComputedScale.covered * 2,
+          ),
+        ),
+      ),
+    );
   }
 }

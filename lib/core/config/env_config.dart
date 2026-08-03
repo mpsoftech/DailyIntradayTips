@@ -31,6 +31,12 @@ class EnvConfig {
   static const marketApiKey = String.fromEnvironment('MARKET_API_KEY');
   static const marketauxApiKey = String.fromEnvironment('MARKETAUX_API_KEY');
 
+  static const upstoxAccessToken = String.fromEnvironment(
+    'UPSTOX_ACCESS_TOKEN',
+    defaultValue:
+        'eyJ0eXAiOiJKV1QiLCJrZXlfaWQiOiJza192MS4wIiwiYWxnIjoiSFMyNTYifQ.eyJzdWIiOiIyS0NEUFoiLCJqdGkiOiI2YTYzMGYwMTAwOWUzYzAyMzBkYWI2M2IiLCJpc011bHRpQ2xpZW50IjpmYWxzZSwiaXNQbHVzUGxhbiI6ZmFsc2UsImlhdCI6MTc4NDg3NjgwMSwiaXNzIjoidWRhcGktZ2F0ZXdheS1zZXJ2aWNlIiwiZXhwIjoxNzg0OTMwNDAwfQ.sKtxs1doYA1E9WTVlp6aMithJpNgWaScHqshxlu2zzw',
+  );
+
   // Static content URLs (safe to keep as-is, they're public pages)
   static const paymentPolicyUrl =
       'https://dailyitradaytips.blogspot.com/2024/02/payment-policy.html';
@@ -39,4 +45,13 @@ class EnvConfig {
       'https://dailyitradaytips.blogspot.com/2024/02/terms-and-condition.html';
   static const termsAndConditionsUrl =
       'https://dailyitradaytips.blogspot.com/2024/02/terms-and-condition.html';
+
+  // Admin Configuration
+  static const adminNumbers = [
+    '+919725119145',
+    '+916354504775',
+    '+919510657390'
+  ];
+
+  static const primaryWhatsAppNumber = '916354504775';
 }

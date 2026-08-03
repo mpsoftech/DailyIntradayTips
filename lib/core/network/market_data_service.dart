@@ -7,6 +7,7 @@ import '../models/tip.dart';
 import '../models/stock_item.dart';
 import '../models/ipo_item.dart';
 import '../models/ipo_detail.dart';
+import '../config/env_config.dart';
 import 'api_client.dart';
 
 class MarketDataService {
@@ -15,12 +16,27 @@ class MarketDataService {
 
   Future<List<IpoItem>> fetchIpos(String status) async {
     try {
+      // 1. Try Firestore first
+      final firestoreIpos = await fetchIposFromFirestore(status);
+      if (firestoreIpos.isNotEmpty) {
+        return firestoreIpos;
+      }
+
+      // 2. Fallback to API
+      return fetchIposFromApi(status);
+    } catch (e) {
+      print('Error fetching IPOs ($status): $e');
+    }
+    return <IpoItem>[];
+  }
+
+  Future<List<IpoItem>> fetchIposFromApi(String status) async {
+    try {
       final response = await _dio.get(
         'https://api.upstox.com/v2/ipos?status=$status&issue_type=regular&page_number=1&records=30',
         options: Options(
           headers: {
-            'Authorization':
-                'Bearer eyJ0eXAiOiJKV1QiLCJrZXlfaWQiOiJza192MS4wIiwiYWxnIjoiSFMyNTYifQ.eyJzdWIiOiIyS0NEUFoiLCJqdGkiOiI2YTYzMGYwMTAwOWUzYzAyMzBkYWI2M2IiLCJpc011bHRpQ2xpZW50IjpmYWxzZSwiaXNQbHVzUGxhbiI6ZmFsc2UsImlhdCI6MTc4NDg3NjgwMSwiaXNzIjoidWRhcGktZ2F0ZXdheS1zZXJ2aWNlIiwiZXhwIjoxNzg0OTMwNDAwfQ.sKtxs1doYA1E9WTVlp6aMithJpNgWaScHqshxlu2zzw',
+            'Authorization': 'Bearer ${EnvConfig.upstoxAccessToken}',
             'Accept': 'application/json',
           },
         ),
@@ -64,9 +80,9 @@ class MarketDataService {
         return ipos;
       }
     } catch (e) {
-      print('Error fetching IPOs from Upstox ($status): $e');
+      print('Error fetching IPOs from Upstox API ($status): $e');
     }
-    return <IpoItem>[];
+    return [];
   }
 
   Future<Map<String, double>?> fetchGmpData(String symbol) async {
@@ -313,5 +329,53 @@ class MarketDataService {
     final marketClose = DateTime(istNow.year, istNow.month, istNow.day, 15, 30);
 
     return istNow.isAfter(marketOpen) && istNow.isBefore(marketClose);
+  }
+
+  // --- Firestore IPO Management ---
+
+  Future<List<IpoItem>> fetchIposFromFirestore(String status) async {
+    try {
+      final snapshot = await _apiClient
+          .collection('IPOs')
+          .where('status', isEqualTo: status)
+          .get();
+
+      return snapshot.docs
+          .map((doc) => IpoItem.fromJson(doc.data() as Map<String, dynamic>))
+          .toList();
+    } catch (e) {
+      print('Error fetching IPOs from Firestore: $e');
+      return [];
+    }
+  }
+
+  Future<List<IpoItem>> getAllIposFromFirestore() async {
+    try {
+      final snapshot = await _apiClient.collection('IPOs').get();
+      return snapshot.docs
+          .map((doc) => IpoItem.fromJson(doc.data() as Map<String, dynamic>))
+          .toList();
+    } catch (e) {
+      print('Error fetching all IPOs from Firestore: $e');
+      return [];
+    }
+  }
+
+  Future<void> saveIpoToFirestore(IpoItem ipo) async {
+    try {
+      await _apiClient.collection('IPOs').doc(ipo.id).set(ipo.toJson());
+    } catch (e) {
+      print('Error saving IPO to Firestore: $e');
+      rethrow;
+    }
+  }
+
+  Future<void> deleteIpoFromFirestore(String id) async {
+    try {
+      await _apiClient.collection('IPOs').doc(id).delete();
+    } catch (e) {
+      print('Error deleting IPO from Firestore: $e');
+      rethrow;
+    }
   }
 }

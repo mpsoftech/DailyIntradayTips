@@ -22,7 +22,7 @@ class NotificationService {
       if (kDebugMode) print('User granted notification permission');
 
       // 2. Subscribe to global topic
-      await _messaging.subscribeToTopic('global');
+      await subscribeToTopic('global');
 
       // 3. Initialize Local Notifications for Foreground
       const AndroidInitializationSettings androidSettings =
@@ -66,5 +66,23 @@ class NotificationService {
       body: message.notification?.body,
       notificationDetails: details,
     );
+  }
+
+  Future<void> subscribeToTopic(String topic) async {
+    try {
+      await _messaging.subscribeToTopic(topic);
+      if (kDebugMode) print('Subscribed to topic: $topic');
+    } catch (e) {
+      if (kDebugMode) print('Error subscribing to topic $topic: $e');
+    }
+  }
+
+  Future<void> unsubscribeFromTopic(String topic) async {
+    try {
+      await _messaging.unsubscribeFromTopic(topic);
+      if (kDebugMode) print('Unsubscribed from topic: $topic');
+    } catch (e) {
+      if (kDebugMode) print('Error unsubscribing from topic $topic: $e');
+    }
   }
 }

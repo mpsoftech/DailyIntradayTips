@@ -1,6 +1,8 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../network/api_client.dart';
+import '../services/notification_service.dart';
 
 /// Ports the login-state portion of `PreferenceManager.kt` +
 /// `AuthViewModel.kt`. Extend this with real Firebase Auth phone/OTP
@@ -35,9 +37,21 @@ class AuthController extends StateNotifier<AuthState> {
   Future<void> _restore() async {
     final prefs = await SharedPreferences.getInstance();
     final user = FirebaseAuth.instance.currentUser;
+    final isAdmin = prefs.getBool(_kAdmin) ?? false;
+
+    if (isAdmin) {
+      NotificationService.instance.subscribeToTopic('admin');
+    } else {
+      NotificationService.instance.unsubscribeFromTopic('admin');
+    }
+
+    if (user != null) {
+      ApiClient.instance.updateUserLastActive(user.uid);
+    }
+
     state = AuthState(
       isLoggedIn: (prefs.getBool(_kLoggedIn) ?? false) || user != null,
-      isAdmin: prefs.getBool(_kAdmin) ?? false,
+      isAdmin: isAdmin,
       uid: user?.uid,
     );
   }
@@ -46,13 +60,25 @@ class AuthController extends StateNotifier<AuthState> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kLoggedIn, true);
     await prefs.setBool(_kAdmin, isAdmin);
+
+    if (isAdmin) {
+      NotificationService.instance.subscribeToTopic('admin');
+    } else {
+      NotificationService.instance.unsubscribeFromTopic('admin');
+    }
+
     final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      ApiClient.instance.updateUserLastActive(user.uid);
+    }
     state = AuthState(isLoggedIn: true, isAdmin: isAdmin, uid: user?.uid);
   }
 
   Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kLoggedIn, false);
+    await prefs.setBool(_kAdmin, false);
+    NotificationService.instance.unsubscribeFromTopic('admin');
     await FirebaseAuth.instance.signOut();
     state = const AuthState(isLoggedIn: false, isAdmin: false, uid: null);
   }

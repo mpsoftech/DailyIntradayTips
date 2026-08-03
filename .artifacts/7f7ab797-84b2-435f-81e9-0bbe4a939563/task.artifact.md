@@ -1,0 +1,3 @@
+- [x] Update `ApiClient.migrateTrustBoxData()` with Auth check and multi-path search `[x]`
+- [x] Update `TrustBoxScreen._performMigration()` with UI-level Auth check and improved error messages `[x]`
+- [x] Verify migration logic by checking logs and UI feedback `[x]`

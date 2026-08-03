@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pinput/pinput.dart';
+import '../../core/config/env_config.dart';
 import '../../core/network/api_client.dart';
 import '../../core/router/auth_state.dart';
 import '../../core/theme/app_colors.dart';
@@ -73,8 +74,8 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
         }
 
         // 4. Update local app state
-        // You can add more complex admin logic here if needed
-        final isAdmin = widget.phoneNumber == '+919725119145';
+        // Check if phone number is in the admin list
+        final isAdmin = EnvConfig.adminNumbers.contains(widget.phoneNumber);
         await ref.read(authControllerProvider.notifier).login(isAdmin: isAdmin);
 
         if (!mounted) return;

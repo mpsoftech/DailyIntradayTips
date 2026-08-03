@@ -94,7 +94,7 @@ class HomeNotifier extends StateNotifier<HomeState> {
 
   void startPolling() {
     _timer?.cancel();
-    _timer = Timer.periodic(const Duration(seconds: 15), (timer) {
+    _timer = Timer.periodic(const Duration(seconds: 30), (timer) {
       _updateIndices();
       state = state.copyWith(isMarketOpen: _service.isMarketOpen());
       _updateAllVisibleQuotes();

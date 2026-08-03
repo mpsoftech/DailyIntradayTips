@@ -1,3 +1,5 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 class UserModel {
   final String uid;
   final String name;
@@ -7,6 +9,8 @@ class UserModel {
   final int coins;
   final String accuracy;
   final int picksFollowed;
+  final DateTime? expiryDate;
+  final DateTime? lastActive;
 
   UserModel({
     required this.uid,
@@ -17,9 +21,12 @@ class UserModel {
     required this.coins,
     required this.accuracy,
     required this.picksFollowed,
+    this.expiryDate,
+    this.lastActive,
   });
 
-  bool get isPremium => plan.toLowerCase() == 'premium' || status.toLowerCase() == 'admin';
+  bool get isPremium =>
+      status.toLowerCase() == 'premium' || status.toLowerCase() == 'admin';
 
   factory UserModel.fromJson(Map<String, dynamic> json) {
     return UserModel(
@@ -31,6 +38,8 @@ class UserModel {
       coins: json['coins'] ?? 0,
       accuracy: json['accuracy'] ?? '95%',
       picksFollowed: json['picksFollowed'] ?? 0,
+      expiryDate: (json['expiryDate'] as Timestamp?)?.toDate(),
+      lastActive: (json['lastActive'] as Timestamp?)?.toDate(),
     );
   }
 
@@ -44,6 +53,8 @@ class UserModel {
       'coins': coins,
       'accuracy': accuracy,
       'picksFollowed': picksFollowed,
+      'expiryDate': expiryDate != null ? Timestamp.fromDate(expiryDate!) : null,
+      'lastActive': lastActive != null ? Timestamp.fromDate(lastActive!) : null,
     };
   }
 }

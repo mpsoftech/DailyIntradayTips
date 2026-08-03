@@ -9,6 +9,10 @@ class MembershipRequest {
   final String price;
   final DateTime timestamp;
   final String status; // pending, approved, rejected
+  final String? imageUrl;
+  final DateTime? expiryDate;
+
+  String? get paymentScreenshot => imageUrl;
 
   MembershipRequest({
     required this.id,
@@ -19,10 +23,30 @@ class MembershipRequest {
     required this.price,
     required this.timestamp,
     this.status = 'pending',
+    this.imageUrl,
+    this.expiryDate,
   });
 
   factory MembershipRequest.fromFirestore(DocumentSnapshot doc) {
     final data = doc.data() as Map<String, dynamic>;
+    DateTime timestamp;
+    try {
+      final ts = data['timestamp'];
+      if (ts is Timestamp) {
+        timestamp = ts.toDate();
+      } else if (ts is int) {
+        // Handle seconds or milliseconds epoch
+        timestamp = DateTime.fromMillisecondsSinceEpoch(
+            ts < 10000000000 ? ts * 1000 : ts);
+      } else if (ts is String) {
+        timestamp = DateTime.tryParse(ts) ?? DateTime.now();
+      } else {
+        timestamp = DateTime.now();
+      }
+    } catch (e) {
+      timestamp = DateTime.now();
+    }
+
     return MembershipRequest(
       id: doc.id,
       uid: data['uid'] ?? '',
@@ -30,8 +54,10 @@ class MembershipRequest {
       phone: data['phone'] ?? '',
       planName: data['planName'] ?? '',
       price: data['price'] ?? '',
-      timestamp: (data['timestamp'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      timestamp: timestamp,
       status: data['status'] ?? 'pending',
+      imageUrl: data['imageUrl'],
+      expiryDate: (data['expiryDate'] as Timestamp?)?.toDate(),
     );
   }
 
@@ -44,6 +70,8 @@ class MembershipRequest {
       'price': price,
       'timestamp': FieldValue.serverTimestamp(),
       'status': status,
+      'imageUrl': imageUrl,
+      'expiryDate': expiryDate != null ? Timestamp.fromDate(expiryDate!) : null,
     };
   }
 }

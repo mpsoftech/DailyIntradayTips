@@ -118,9 +118,12 @@ class _MembershipScreenState extends ConsumerState<MembershipScreen> {
   }
 
   Widget _buildActiveMembershipCard(user) {
-    final expiryStr = user.expiryDate != null
-        ? DateFormat('MMM dd, yyyy').format(user.expiryDate!)
-        : 'Lifetime';
+    final bool isAdmin = user.status.toLowerCase() == 'admin';
+    final expiryStr = isAdmin
+        ? 'Admin Access'
+        : (user.expiryDate != null
+            ? DateFormat('MMM dd, yyyy').format(user.expiryDate!)
+            : 'Active');
 
     return Container(
       margin: const EdgeInsets.only(bottom: 32),
@@ -155,18 +158,46 @@ class _MembershipScreenState extends ConsumerState<MembershipScreen> {
           const SizedBox(height: 24),
           const Divider(color: Colors.white10),
           const SizedBox(height: 16),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('Valid Until',
-                  style:
-                      TextStyle(color: AppColors.textSecondary, fontSize: 14)),
-              Text(expiryStr,
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 14,
-                      fontWeight: FontWeight.bold)),
-            ],
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.05),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Membership Status',
+                    style: TextStyle(
+                        color: AppColors.textSecondary, fontSize: 14)),
+                Text(isAdmin ? 'Permanent' : 'Premium Active',
+                    style: const TextStyle(
+                        color: AppColors.neonGreen,
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold)),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.05),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text('Valid Until',
+                    style: TextStyle(
+                        color: AppColors.textSecondary, fontSize: 14)),
+                Text(expiryStr,
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold)),
+              ],
+            ),
           ),
         ],
       ),

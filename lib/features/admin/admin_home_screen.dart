@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import '../../core/config/env_config.dart';
 import '../../core/theme/app_colors.dart';
 import 'membership_requests_screen.dart';
+import 'user_management_screen.dart';
+import 'ipo_management_screen.dart';
 
 class AdminHomeScreen extends StatelessWidget {
   const AdminHomeScreen({super.key});
@@ -12,8 +15,24 @@ class AdminHomeScreen extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: const Text('Admin Panel',
-            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Admin Panel',
+                style: TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.bold)),
+            Text(
+              'Environment: ${EnvConfig.firebaseRoot}',
+              style: TextStyle(
+                color: EnvConfig.firebaseRoot == 'Live'
+                    ? AppColors.neonRed
+                    : AppColors.neonGreen,
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
       ),
       body: ListView(
         padding: const EdgeInsets.all(20),
@@ -37,7 +56,11 @@ class AdminHomeScreen extends StatelessWidget {
             subtitle: 'View and manage app users',
             icon: Icons.people_alt_rounded,
             color: AppColors.neonBlue,
-            onTap: () {},
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                  builder: (context) => const UserManagementScreen()),
+            ),
           ),
           const SizedBox(height: 16),
           _buildAdminCard(
@@ -46,7 +69,11 @@ class AdminHomeScreen extends StatelessWidget {
             subtitle: 'Add or edit IPO listings',
             icon: Icons.trending_up_rounded,
             color: AppColors.neonRed,
-            onTap: () {},
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                  builder: (context) => const IpoManagementScreen()),
+            ),
           ),
         ],
       ),

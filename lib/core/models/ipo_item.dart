@@ -35,7 +35,7 @@ class IpoItem {
 
   factory IpoItem.fromJson(Map<String, dynamic> json) {
     return IpoItem(
-      id: json['id'] ?? '',
+      id: json['id']?.toString() ?? '',
       symbol: json['symbol'] ?? '',
       name: json['name'] ?? '',
       status: json['status'] ?? '',

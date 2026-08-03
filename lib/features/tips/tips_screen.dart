@@ -157,9 +157,9 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
                             if (index == 0) return _buildMembershipBanner();
 
                             // If Premium, hide ad at index 2
-                            if (!isPremium && index == 2) {
-                              return _buildAdPlaceholder();
-                            }
+                            // if (!isPremium && index == 2) {
+                            //   return _buildAdPlaceholder();
+                            // }
 
                             final tipIndex = isPremium
                                 ? index - 1
@@ -479,10 +479,10 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
         : '0.00%';
 
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: AppColors.bgDarkCard,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
       ),
       child: Column(
@@ -527,7 +527,7 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
                 ),
             ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 4),
           Row(
             children: [
               Text(
@@ -553,13 +553,13 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
               const Spacer(),
               SizedBox(
                 width: 80,
-                height: 40,
+                height: 20,
                 child:
                     CustomPaint(painter: _SparklinePainter(isProfit: isProfit)),
               ),
             ],
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 8),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [

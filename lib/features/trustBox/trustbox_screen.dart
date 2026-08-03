@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -58,10 +59,103 @@ class _TrustBoxScreenState extends ConsumerState<TrustBoxScreen> {
                 _pickAndUpload('', ''); // Regular image share
               },
             ),
+            const Divider(color: Colors.white10),
+            ListTile(
+              title: const Text('Migrate Legacy Data',
+                  style: TextStyle(color: Colors.white)),
+              leading: const Icon(Icons.move_to_inbox, color: Colors.orange),
+              onTap: () {
+                Navigator.pop(context);
+                _showMigrationConfirmDialog(context);
+              },
+            ),
           ],
         ),
       ),
     );
+  }
+
+  void _showMigrationConfirmDialog(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: AppColors.bgDarkCard,
+        title: const Text('Confirm Migration',
+            style: TextStyle(color: Colors.white)),
+        content: const Text(
+            'This will copy all legacy data from Realtime Database (SpecialTipsChat) to the current Firestore collection. This process might take a moment.',
+            style: TextStyle(color: AppColors.textSecondary)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(context);
+              _performMigration();
+            },
+            child: const Text('Start Migration'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _performMigration() async {
+    try {
+      if (!mounted) return;
+
+      // 1. Check if user is authenticated with Firebase
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Please log in again to perform migration.'),
+            backgroundColor: AppColors.red,
+          ),
+        );
+        return;
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Migration started...')),
+      );
+
+      final count = await ApiClient.instance.migrateTrustBoxData();
+
+      if (!mounted) return;
+
+      if (count > 0) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Successfully migrated $count items!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No legacy data found to migrate.'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+      String errorMessage = e.toString();
+      if (errorMessage.contains('Permission denied')) {
+        errorMessage = 'Access denied. Please check your admin privileges.';
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Migration failed: $errorMessage'),
+          backgroundColor: AppColors.red,
+          duration: const Duration(seconds: 5),
+        ),
+      );
+    }
   }
 
   void _showAmountDialog(BuildContext context, String type) {

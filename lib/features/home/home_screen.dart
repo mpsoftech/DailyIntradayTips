@@ -1,9 +1,11 @@
+import 'package:dit_flutter/features/tips_review/tips_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/config/env_config.dart';
 import '../../core/network/api_client.dart';
 import '../../core/theme/app_colors.dart';
 import '../home/home_provider.dart';
+import 'widgets/price_update_effect.dart';
 import '../../core/models/tip.dart';
 import '../../core/models/quote.dart';
 import '../ipo/ipo_screen.dart';
@@ -13,7 +15,6 @@ import '../notifications/notifications_screen.dart';
 import '../search/search_screen.dart';
 import '../tips/tips_screen.dart';
 import '../watchlist/watchlist_screen.dart';
-import '../tips_review/special_tips_review_screen.dart';
 import '../profile/profile_provider.dart';
 import '../../core/models/user_model.dart';
 import '../../core/router/auth_state.dart';
@@ -64,62 +65,6 @@ class HomeScreen extends ConsumerWidget {
                   if (homeState.tips.isNotEmpty)
                     _buildTopPickCard(
                         homeState.tips.first, homeState.topPickQuote),
-                  const SizedBox(height: 12),
-                  if (isAdmin)
-                    Row(
-                      children: [
-                        Expanded(
-                          child: ElevatedButton(
-                            onPressed: () async {
-                              try {
-                                final snapshot =
-                                    await ApiClient.instance.ref('Tips').get();
-                                if (snapshot.exists) {
-                                  print(
-                                      'Tips found in RTDB ${EnvConfig.firebaseRoot}/Tips!');
-                                } else {
-                                  print(
-                                      'No data at RTDB ${EnvConfig.firebaseRoot}/Tips');
-                                }
-
-                                final fsSnapshot = await ApiClient.instance
-                                    .collection('Tips')
-                                    .get();
-                                print(
-                                    'Firestore Tips count: ${fsSnapshot.docs.length}');
-                              } catch (e) {
-                                print('Connection Error: $e');
-                              }
-                            },
-                            child: const Text('Test Firebase'),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                                backgroundColor: Colors.orange),
-                            onPressed: () async {
-                              try {
-                                await ref
-                                    .read(marketDataServiceProvider)
-                                    .migrateDataToFirestore();
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                      content: Text('Migration Successful!')),
-                                );
-                              } catch (e) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                      content: Text('Migration Failed: $e')),
-                                );
-                              }
-                            },
-                            child: const Text('Move to FS'),
-                          ),
-                        ),
-                      ],
-                    ),
                   const SizedBox(height: 24),
                   _buildSectionHeader('My Watchlist',
                       icon: Icons.star_rounded,
@@ -170,7 +115,7 @@ class HomeScreen extends ConsumerWidget {
     final initial =
         user?.name.isNotEmpty == true ? user!.name[0].toUpperCase() : 'G';
     return Row(
-      children: [
+      children: <Widget>[
         Container(
           width: 50,
           height: 50,
@@ -209,26 +154,35 @@ class HomeScreen extends ConsumerWidget {
             ],
           ),
         ),
-        GestureDetector(
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (context) => const SearchScreen()),
-          ),
-          child: _buildHeaderIcon(Icons.search),
-        ),
-        const SizedBox(width: 12),
-        GestureDetector(
-          onTap: () => MembershipDialog.show(context),
-          child: _buildHeaderIcon(Icons.workspace_premium,
-              iconColor: AppColors.neonGold),
-        ),
-        const SizedBox(width: 12),
-        Text(
-          isMarketOpen ? 'Market Open' : 'Market Closed',
-          style: TextStyle(
-              color: isMarketOpen ? Colors.green : AppColors.red,
-              fontSize: 12,
-              fontWeight: FontWeight.w500),
+        Column(
+          children: [
+            Row(
+              children: [
+                GestureDetector(
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (context) => const SearchScreen()),
+                  ),
+                  child: _buildHeaderIcon(Icons.search),
+                ),
+                const SizedBox(width: 12),
+                GestureDetector(
+                  onTap: () => MembershipDialog.show(context),
+                  child: _buildHeaderIcon(Icons.workspace_premium,
+                      iconColor: AppColors.neonGold),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              isMarketOpen ? 'Market Open' : 'Market Closed',
+              style: TextStyle(
+                  color: isMarketOpen ? Colors.green : AppColors.red,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500),
+            ),
+          ],
         ),
       ],
     );
@@ -342,39 +296,42 @@ class HomeScreen extends ConsumerWidget {
     final bool isUp = quote.change >= 0;
     final color = isUp ? Colors.green : Colors.red;
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.bgDarkCard,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title,
-              style: const TextStyle(
-                  color: AppColors.textSecondary, fontSize: 12)),
-          const SizedBox(height: 8),
-          Text('₹${quote.currentPrice.toStringAsFixed(2)}',
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold)),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              Icon(isUp ? Icons.arrow_drop_up : Icons.arrow_drop_down,
-                  color: color, size: 14),
-              Expanded(
-                child: Text(
-                    '${quote.change.toStringAsFixed(2)} (${quote.percentChange.toStringAsFixed(2)}%)',
-                    style: TextStyle(color: color, fontSize: 11),
-                    overflow: TextOverflow.ellipsis),
-              ),
-            ],
-          ),
-        ],
+    return PriceUpdateEffect(
+      value: quote.currentPrice,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.bgDarkCard,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title,
+                style: const TextStyle(
+                    color: AppColors.textSecondary, fontSize: 12)),
+            const SizedBox(height: 8),
+            Text('₹${quote.currentPrice.toStringAsFixed(2)}',
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold)),
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Icon(isUp ? Icons.arrow_drop_up : Icons.arrow_drop_down,
+                    color: color, size: 14),
+                Expanded(
+                  child: Text(
+                      '${quote.change.toStringAsFixed(2)} (${quote.percentChange.toStringAsFixed(2)}%)',
+                      style: TextStyle(color: color, fontSize: 11),
+                      overflow: TextOverflow.ellipsis),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -419,100 +376,105 @@ class HomeScreen extends ConsumerWidget {
         ? '${((current - entry) / entry * 100).toStringAsFixed(2)}%'
         : '0.00%';
 
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: AppColors.bgDarkCard,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.workspace_premium,
-                  color: AppColors.neonGold, size: 16),
-              const SizedBox(width: 4),
-              const Text('Premium Pick',
-                  style: TextStyle(color: AppColors.neonGold, fontSize: 12)),
-              const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                decoration: BoxDecoration(
-                  color: Colors.green.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
-                  border:
-                      Border.all(color: Colors.green.withValues(alpha: 0.2)),
+    return PriceUpdateEffect(
+      value: current,
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: AppColors.bgDarkCard,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+        ),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                const Icon(Icons.workspace_premium,
+                    color: AppColors.neonGold, size: 16),
+                const SizedBox(width: 4),
+                const Text('Premium Pick',
+                    style: TextStyle(color: AppColors.neonGold, fontSize: 12)),
+                const Spacer(),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.green.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8),
+                    border:
+                        Border.all(color: Colors.green.withValues(alpha: 0.2)),
+                  ),
+                  child: const Row(
+                    children: [
+                      Text('High Confidence',
+                          style: TextStyle(color: Colors.green, fontSize: 10)),
+                      SizedBox(width: 4),
+                      Icon(Icons.check_circle_outline,
+                          color: Colors.green, size: 12),
+                    ],
+                  ),
                 ),
-                child: const Row(
-                  children: [
-                    Text('High Confidence',
-                        style: TextStyle(color: Colors.green, fontSize: 10)),
-                    SizedBox(width: 4),
-                    Icon(Icons.check_circle_outline,
-                        color: Colors.green, size: 12),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Text(tip.company,
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold)),
-              const SizedBox(width: 12),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.green.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(tip.bs,
+              ],
+            ),
+            const SizedBox(height: 16),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Text(tip.company,
                     style: const TextStyle(
-                        color: Colors.green,
-                        fontSize: 10,
+                        color: Colors.white,
+                        fontSize: 24,
                         fontWeight: FontWeight.bold)),
-              ),
-              const Spacer(),
-              // Placeholder for Sparkline
-              SizedBox(
-                width: 80,
-                height: 40,
-                child: CustomPaint(painter: _SparklinePainter(isProfit)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildPickDetail('Entry', '₹${tip.buyPrice}'),
-              _buildPickDetail(
-                  'Target', tip.price.isNotEmpty ? '₹${tip.price.first}' : '-'),
-              _buildPickDetail('SL', tip.stopLoss ?? '₹${tip.sellRate}'),
-              _buildPickDetail('ROI', (isProfit ? '+' : '') + roi,
-                  valueColor: isProfit ? Colors.green : Colors.red),
-            ],
-          ),
-          const SizedBox(height: 16),
-          const Divider(color: Colors.white10),
-          const SizedBox(height: 8),
-          const Row(
-            children: [
-              Icon(Icons.visibility_outlined,
-                  color: AppColors.textSecondary, size: 16),
-              SizedBox(width: 6),
-              Text('1.2K',
-                  style:
-                      TextStyle(color: AppColors.textSecondary, fontSize: 12)),
-            ],
-          ),
-        ],
+                const SizedBox(width: 12),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: Colors.green.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Text(tip.bs,
+                      style: const TextStyle(
+                          color: Colors.green,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold)),
+                ),
+                const Spacer(),
+                // Placeholder for Sparkline
+                SizedBox(
+                  width: 80,
+                  height: 40,
+                  child: CustomPaint(painter: _SparklinePainter(isProfit)),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                _buildPickDetail('Entry', '₹${tip.buyPrice}'),
+                _buildPickDetail('Target',
+                    tip.price.isNotEmpty ? '₹${tip.price.first}' : '-'),
+                _buildPickDetail('SL', tip.stopLoss ?? '₹${tip.sellRate}'),
+                _buildPickDetail('ROI', (isProfit ? '+' : '') + roi,
+                    valueColor: isProfit ? Colors.green : Colors.red),
+              ],
+            ),
+            const SizedBox(height: 16),
+            const Divider(color: Colors.white10),
+            const SizedBox(height: 8),
+            const Row(
+              children: [
+                Icon(Icons.visibility_outlined,
+                    color: AppColors.textSecondary, size: 16),
+                SizedBox(width: 6),
+                Text('1.2K',
+                    style: TextStyle(
+                        color: AppColors.textSecondary, fontSize: 12)),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -559,11 +521,9 @@ class HomeScreen extends ConsumerWidget {
         GestureDetector(
           onTap: () => Navigator.push(
             context,
-            MaterialPageRoute(
-                builder: (context) => const SpecialTipsReviewScreen()),
+            MaterialPageRoute(builder: (context) => const TipsReviewScreen()),
           ),
-          child:
-              _buildGridItem('Special Tips', Icons.stars, AppColors.neonGold),
+          child: _buildGridItem('Tips', Icons.stars, AppColors.neonGold),
         ),
         _buildGridItem('Rewards', Icons.card_giftcard, AppColors.neonGold),
         GestureDetector(

@@ -1,0 +1,6 @@
+- [x] Modernize `NotificationsScreen` (News UI)
+    - [x] Rename Screen/Title to "News & Updates"
+    - [x] Create `NewsCard` with full-width image support
+    - [x] Implement Date Grouping headers
+    - [x] Refine `AdminPost` dialog UI (Optional - dialog already looked okay, but I can check if more polish needed)
+- [x] Verify News feed UI and functionality

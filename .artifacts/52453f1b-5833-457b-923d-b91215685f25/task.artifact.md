@@ -1,0 +1,2 @@
+- `[x]` Fix "Lookup failed: imageUrl" error (requires Hot Restart)
+- `[x]` Add explicit `paymentScreenshot` getter for better compilation
