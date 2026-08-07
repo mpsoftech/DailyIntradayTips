@@ -11,17 +11,25 @@ class AuthState {
   const AuthState({
     required this.isLoggedIn,
     required this.isAdmin,
+    this.isInitialized = false,
     this.uid,
   });
 
   final bool isLoggedIn;
   final bool isAdmin;
+  final bool isInitialized;
   final String? uid;
 
-  AuthState copyWith({bool? isLoggedIn, bool? isAdmin, String? uid}) =>
+  AuthState copyWith({
+    bool? isLoggedIn,
+    bool? isAdmin,
+    bool? isInitialized,
+    String? uid,
+  }) =>
       AuthState(
         isLoggedIn: isLoggedIn ?? this.isLoggedIn,
         isAdmin: isAdmin ?? this.isAdmin,
+        isInitialized: isInitialized ?? this.isInitialized,
         uid: uid ?? this.uid,
       );
 }
@@ -52,6 +60,7 @@ class AuthController extends StateNotifier<AuthState> {
     state = AuthState(
       isLoggedIn: (prefs.getBool(_kLoggedIn) ?? false) || user != null,
       isAdmin: isAdmin,
+      isInitialized: true,
       uid: user?.uid,
     );
   }
@@ -76,11 +85,15 @@ class AuthController extends StateNotifier<AuthState> {
 
   Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_kLoggedIn, false);
-    await prefs.setBool(_kAdmin, false);
+    await prefs.clear(); // Wipe all local data (auth, counts, cache)
     NotificationService.instance.unsubscribeFromTopic('admin');
     await FirebaseAuth.instance.signOut();
-    state = const AuthState(isLoggedIn: false, isAdmin: false, uid: null);
+    state = const AuthState(
+      isLoggedIn: false,
+      isAdmin: false,
+      isInitialized: true,
+      uid: null,
+    );
   }
 }
 

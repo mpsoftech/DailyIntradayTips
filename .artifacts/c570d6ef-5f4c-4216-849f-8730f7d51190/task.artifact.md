@@ -1,0 +1,10 @@
+- [x] Update `SplashScreen` UI in `lib/features/splash/splash_screen.dart`
+    - [x] Set background color
+    - [x] Update logo layout
+    - [x] Add tagline text
+    - [x] Add linear progress indicator at the bottom
+- [x] Implement navigation logic in `SplashScreen`
+    - [x] Convert to `ConsumerStatefulWidget`
+    - [x] Add check for `authControllerProvider` in `initState`
+    - [x] Navigate to `/home`, `/admin`, or `/login` based on auth state
+- [x] Verify UI changes by running the app

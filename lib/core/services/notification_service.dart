@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter/foundation.dart';
@@ -9,6 +10,9 @@ class NotificationService {
   final FirebaseMessaging _messaging = FirebaseMessaging.instance;
   final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
+
+  final _messageController = StreamController<RemoteMessage>.broadcast();
+  Stream<RemoteMessage> get messageStream => _messageController.stream;
 
   Future<void> init() async {
     // 1. Request Permission
@@ -39,9 +43,16 @@ class NotificationService {
 
       // 4. Listen for Foreground Messages
       FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-        if (kDebugMode)
+        if (kDebugMode) {
           print('Received foreground message: ${message.notification?.title}');
+        }
+        _messageController.add(message);
         _showLocalNotification(message);
+      });
+
+      // Also listen for background messages when app is opened from notification
+      FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
+        _messageController.add(message);
       });
     }
   }

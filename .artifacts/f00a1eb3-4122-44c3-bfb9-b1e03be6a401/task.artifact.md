@@ -1,0 +1,7 @@
+- `[x]` Implement dynamic tip view counts
+    - `[x]` Update `Tip` model with `views` field and formatting
+    - `[x]` Add `incrementTipViews` to `MarketDataService`
+    - `[x]` Create `viewedTipsProvider` for session tracking
+    - `[x]` Update `HomeScreen` to display views and trigger increment
+    - `[x]` Update `TipsScreen` to display views and trigger increment
+- `[x]` Verify changes

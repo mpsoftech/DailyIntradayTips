@@ -1,9 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../core/config/env_config.dart';
 import '../../core/router/auth_state.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/models/user_model.dart';
+import '../../core/providers/notification_providers.dart';
+import '../../core/providers/view_tracker_provider.dart';
+import '../home/home_provider.dart';
+import '../membership/membership_dialog.dart';
 import 'profile_provider.dart';
 
 import '../../features/admin/admin_home_screen.dart';
@@ -46,7 +52,7 @@ class ProfileScreen extends ConsumerWidget {
                     ],
 
                     // Upgrade Banner
-                    _buildUpgradeBanner(),
+                    _buildUpgradeBanner(context, ref),
 
                     const SizedBox(height: 32),
 
@@ -229,49 +235,52 @@ class ProfileScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildUpgradeBanner() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.bgDarkCard,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
-      ),
-      child: Row(
-        children: [
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Go Platinum',
-                  style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold),
-                ),
-                SizedBox(height: 4),
-                Text(
-                  'View Platinum options calls',
-                  style:
-                      TextStyle(color: AppColors.textSecondary, fontSize: 12),
-                ),
-              ],
+  Widget _buildUpgradeBanner(BuildContext context, WidgetRef ref) {
+    return GestureDetector(
+      onTap: () => MembershipDialog.show(context, ref),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.bgDarkCard,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+        ),
+        child: Row(
+          children: [
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Go Platinum',
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold),
+                  ),
+                  SizedBox(height: 4),
+                  Text(
+                    'View Platinum options calls',
+                    style:
+                        TextStyle(color: AppColors.textSecondary, fontSize: 12),
+                  ),
+                ],
+              ),
             ),
-          ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-            decoration: BoxDecoration(
-              color: AppColors.neonPurple,
-              borderRadius: BorderRadius.circular(12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.neonPurple,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Text(
+                'Upgrade',
+                style:
+                    TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+              ),
             ),
-            child: const Text(
-              'Upgrade',
-              style:
-                  TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -385,6 +394,16 @@ class ProfileScreen extends ConsumerWidget {
             iconColor: Colors.purple,
             title: 'Help & Support',
             subtitle: 'FAQs, contact us',
+            onTap: () async {
+              const message =
+                  'Hello Support, I have a question regarding the DIT app.';
+              final whatsappUrl =
+                  'https://wa.me/${EnvConfig.primaryWhatsAppNumber}?text=${Uri.encodeComponent(message)}';
+              if (await canLaunchUrl(Uri.parse(whatsappUrl))) {
+                await launchUrl(Uri.parse(whatsappUrl),
+                    mode: LaunchMode.externalApplication);
+              }
+            },
           ),
         ],
       ),
@@ -451,6 +470,13 @@ class ProfileScreen extends ConsumerWidget {
   Widget _buildLogoutButton(BuildContext context, WidgetRef ref) {
     return InkWell(
       onTap: () async {
+        // Clear memory state
+        ref.invalidate(homeProvider);
+        ref.invalidate(viewedTipsProvider);
+        ref.invalidate(unreadNiftyTipsCountProvider);
+        ref.invalidate(unreadTipsCountProvider);
+        ref.invalidate(userProvider);
+
         await ref.read(authControllerProvider.notifier).logout();
         if (context.mounted) context.go('/login');
       },

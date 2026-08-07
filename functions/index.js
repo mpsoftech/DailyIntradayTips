@@ -13,7 +13,7 @@ exports.ontipcreated = onDocumentCreated("{root}/Data/Tips/{tipId}",
 
       const payload = {
         notification: {
-          title: "New Market Tip! 📈",
+          title: "F&O Tip! 📈",
           body: `${data.company}: ${data.bs} @ ${data.buyPrice}`,
         },
         android: {
@@ -135,7 +135,8 @@ exports.onmembershiprequestcreated = onDocumentCreated(
       const payload = {
         notification: {
           title: "New Membership Request 💎",
-          body: `${data.userName} requested ${data.planName} plan. Check admin panel!`,
+          body: `${data.userName} requested ${data.planName} plan. ` +
+                "Check admin panel!",
         },
         android: {
           notification: {
@@ -153,7 +154,8 @@ exports.onmembershiprequestcreated = onDocumentCreated(
         topic: "admin", // Admins should subscribe to 'admin' topic
       };
 
-      // Also send to 'global' if you want all admins to see it (assuming admins are part of global)
+      // Also send to 'global' if you want all admins to see it
+      // (assuming admins are part of global)
       // but 'admin' topic is safer for private notifications.
       return admin.messaging().send(payload);
     });

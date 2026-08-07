@@ -1,11 +1,20 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 import '../../core/theme/app_colors.dart';
+import '../profile/profile_provider.dart';
 import 'payment_dialog.dart';
 
-class MembershipDialog extends StatelessWidget {
+class MembershipDialog extends ConsumerWidget {
   const MembershipDialog({super.key});
 
-  static void show(BuildContext context) {
+  static void show(BuildContext context, WidgetRef ref) {
+    if (ref.read(userProvider).value?.isPremium ?? false) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('You are already a Premium Member!')),
+      );
+      return;
+    }
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -15,7 +24,7 @@ class MembershipDialog extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.bgDarkCard,

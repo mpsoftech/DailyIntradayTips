@@ -3,23 +3,35 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../core/config/env_config.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/router/auth_state.dart';
 import '../../core/network/api_client.dart';
 import '../../core/models/trust_box_item.dart';
+import '../../core/providers/notification_providers.dart';
 
-class TipsReviewScreen extends ConsumerStatefulWidget {
-  const TipsReviewScreen({super.key});
+class NiftyTipsScreen extends ConsumerStatefulWidget {
+  const NiftyTipsScreen({super.key});
 
   @override
-  ConsumerState<TipsReviewScreen> createState() => _TipsScreenState();
+  ConsumerState<NiftyTipsScreen> createState() => _TipsScreenState();
 }
 
-class _TipsScreenState extends ConsumerState<TipsReviewScreen> {
+class _TipsScreenState extends ConsumerState<NiftyTipsScreen> {
   final TextEditingController _messageController = TextEditingController();
   final ImagePicker _picker = ImagePicker();
   final ScrollController _scrollController = ScrollController();
   String? _editingItemId;
+
+  @override
+  void initState() {
+    super.initState();
+    // Reset unread count when screen is opened
+    Future.delayed(Duration.zero, () {
+      ref.read(unreadNiftyTipsCountProvider.notifier).reset();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +50,7 @@ class _TipsScreenState extends ConsumerState<TipsReviewScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Special Tips',
+            const Text('Nifty Tips',
                 style: TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
@@ -57,6 +69,25 @@ class _TipsScreenState extends ConsumerState<TipsReviewScreen> {
           ),
         ],
       ),
+      floatingActionButton: isAdmin
+          ? null
+          : Padding(
+              padding: const EdgeInsets.only(bottom: 16),
+              child: FloatingActionButton(
+                onPressed: () async {
+                  const message =
+                      'Hello Support, I have a question regarding Nifty Tips.';
+                  final whatsappUrl =
+                      'https://wa.me/${EnvConfig.primaryWhatsAppNumber}?text=${Uri.encodeComponent(message)}';
+                  if (await canLaunchUrl(Uri.parse(whatsappUrl))) {
+                    await launchUrl(Uri.parse(whatsappUrl),
+                        mode: LaunchMode.externalApplication);
+                  }
+                },
+                backgroundColor: const Color(0xFF25D366),
+                child: const Icon(Icons.chat, color: Colors.white),
+              ),
+            ),
       body: Column(
         children: [
           Expanded(
@@ -98,13 +129,14 @@ class _TipsScreenState extends ConsumerState<TipsReviewScreen> {
   Widget _buildChatList(List<TrustBoxItem> items, bool isAdmin) {
     return ListView.builder(
       controller: _scrollController,
+      reverse: true,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
       itemCount: items.length,
       itemBuilder: (context, index) {
         final item = items[index];
-        final prevItem = index > 0 ? items[index - 1] : null;
+        final nextItem = (index + 1 < items.length) ? items[index + 1] : null;
 
-        final showDateDivider = _shouldShowDateDivider(prevItem, item);
+        final showDateDivider = _shouldShowDateDivider(nextItem, item);
 
         return Column(
           children: [
@@ -117,13 +149,13 @@ class _TipsScreenState extends ConsumerState<TipsReviewScreen> {
   }
 
   bool _shouldShowDateDivider(
-      TrustBoxItem? prevItem, TrustBoxItem currentItem) {
-    if (prevItem == null) return true;
-    final prevDate = prevItem.dateTime;
+      TrustBoxItem? olderItem, TrustBoxItem currentItem) {
+    if (olderItem == null) return true;
+    final olderDate = olderItem.dateTime;
     final currentDate = currentItem.dateTime;
-    return prevDate.year != currentDate.year ||
-        prevDate.month != currentDate.month ||
-        prevDate.day != currentDate.day;
+    return olderDate.year != currentDate.year ||
+        olderDate.month != currentDate.month ||
+        olderDate.day != currentDate.day;
   }
 
   Widget _buildDateDivider(DateTime dateTime) {
@@ -143,138 +175,119 @@ class _TipsScreenState extends ConsumerState<TipsReviewScreen> {
       dateStr = DateFormat('MMMM dd, yyyy').format(dateTime);
     }
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 24),
-      child: Row(
-        children: [
-          const Expanded(child: Divider(color: Colors.white10)),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: Text(
-              dateStr,
-              style: const TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold),
-            ),
-          ),
-          const Expanded(child: Divider(color: Colors.white10)),
-        ],
+    return Center(
+      child: Container(
+        margin: const EdgeInsets.symmetric(vertical: 24),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1F2C34),
+          borderRadius: BorderRadius.circular(10),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.1),
+              blurRadius: 1,
+              offset: const Offset(0, 1),
+            )
+          ],
+        ),
+        child: Text(
+          dateStr,
+          style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 11,
+              fontWeight: FontWeight.w500),
+        ),
       ),
     );
   }
 
   Widget _buildChatBubble(TrustBoxItem item, bool isAdmin) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: 6),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Admin Avatar
-          Container(
-            width: 32,
-            height: 32,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: AppColors.neonPurple.withValues(alpha: 0.1),
-              border: Border.all(
-                  color: AppColors.neonPurple.withValues(alpha: 0.2)),
-            ),
-            child: const Center(
-              child: Text('DIT',
-                  style: TextStyle(
-                      color: AppColors.neonPurple,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold)),
-            ),
-          ),
           const SizedBox(width: 8),
-          // Bubble Content
           Flexible(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.only(left: 4, bottom: 4),
-                  child: Text('Admin',
-                      style: TextStyle(
-                          color: AppColors.neonPurple,
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold)),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(8, 6, 8, 4),
+              decoration: const BoxDecoration(
+                color: Color(0xFF1F2C34),
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(12),
+                  topRight: Radius.circular(12),
+                  bottomRight: Radius.circular(12),
+                  bottomLeft: Radius.circular(0),
                 ),
-                Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF161B22),
-                    borderRadius: const BorderRadius.only(
-                      topRight: Radius.circular(16),
-                      bottomLeft: Radius.circular(16),
-                      bottomRight: Radius.circular(16),
-                    ),
-                    border:
-                        Border.all(color: Colors.white.withValues(alpha: 0.05)),
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      if (item.type == 'image' && item.imgUrl != null)
-                        GestureDetector(
-                          onTap: () => _viewImage(item.imgUrl!),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(12),
-                            child: Image.network(
-                              item.imgUrl!,
-                              fit: BoxFit.cover,
-                              loadingBuilder:
-                                  (context, child, loadingProgress) {
-                                if (loadingProgress == null) return child;
-                                return Container(
-                                  height: 200,
-                                  width: double.infinity,
-                                  color: Colors.white.withValues(alpha: 0.05),
-                                  child: const Center(
-                                      child: CircularProgressIndicator(
-                                          strokeWidth: 2)),
-                                );
-                              },
-                              errorBuilder: (_, __, ___) => Container(
-                                height: 100,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (item.type == 'image' && item.imgUrl != null)
+                    GestureDetector(
+                      onTap: () => _viewImage(item.imgUrl!),
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: Image.network(
+                            item.imgUrl!,
+                            fit: BoxFit.cover,
+                            loadingBuilder: (context, child, loadingProgress) {
+                              if (loadingProgress == null) return child;
+                              return Container(
+                                height: 200,
+                                width: double.infinity,
                                 color: Colors.white.withValues(alpha: 0.05),
                                 child: const Center(
-                                    child: Icon(Icons.broken_image,
-                                        color: Colors.grey)),
-                              ),
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2)),
+                              );
+                            },
+                            errorBuilder: (_, __, ___) => Container(
+                              height: 100,
+                              color: Colors.white.withValues(alpha: 0.05),
+                              child: const Center(
+                                  child: Icon(Icons.broken_image,
+                                      color: Colors.grey)),
                             ),
                           ),
                         ),
-                      if (item.message.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.all(8),
-                          child: Text(
-                            item.message,
-                            style: const TextStyle(
-                                color: Colors.white, fontSize: 14, height: 1.4),
-                          ),
-                        ),
+                      ),
+                    ),
+                  Wrap(
+                    alignment: WrapAlignment.start,
+                    crossAxisAlignment: WrapCrossAlignment.end,
+                    runSpacing: 4,
+                    spacing: 12,
+                    children: [
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(8, 0, 8, 4),
+                        padding: const EdgeInsets.only(bottom: 2),
+                        child: Text(
+                          item.message,
+                          style: const TextStyle(
+                              color: Colors.white, fontSize: 14.5, height: 1.3),
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 2),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
                               DateFormat('hh:mm a').format(item.dateTime),
                               style: const TextStyle(
-                                  color: Colors.white24, fontSize: 10),
+                                  color: Colors.white38, fontSize: 10),
                             ),
                             if (isAdmin) ...[
-                              const SizedBox(width: 12),
+                              const SizedBox(width: 8),
                               GestureDetector(
                                 onTap: () {
                                   setState(() {
                                     _editingItemId = item.id;
                                     _messageController.text = item.message;
                                   });
-                                  _scrollToBottom();
                                 },
                                 child: const Icon(Icons.edit_outlined,
                                     color: Colors.blue, size: 14),
@@ -291,11 +304,11 @@ class _TipsScreenState extends ConsumerState<TipsReviewScreen> {
                       ),
                     ],
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
-          const SizedBox(width: 48), // Padding on the right for other side
+          const SizedBox(width: 48), // Padding on the right
         ],
       ),
     );
@@ -307,11 +320,10 @@ class _TipsScreenState extends ConsumerState<TipsReviewScreen> {
     final isEditing = _editingItemId != null;
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.bgDarkCard,
-        border: Border(
-            top: BorderSide(color: Colors.white.withValues(alpha: 0.05))),
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 12),
+      decoration: const BoxDecoration(
+        color: Colors
+            .transparent, // Transparent background for the outer container
       ),
       child: SafeArea(
         child: Column(
@@ -319,10 +331,17 @@ class _TipsScreenState extends ConsumerState<TipsReviewScreen> {
           children: [
             if (isEditing)
               Container(
-                padding: const EdgeInsets.only(bottom: 8, left: 8, right: 8),
+                margin: const EdgeInsets.only(bottom: 8, left: 4, right: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.blue.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.blue.withValues(alpha: 0.2)),
+                ),
                 child: Row(
                   children: [
-                    const Icon(Icons.edit, color: Colors.blue, size: 12),
+                    const Icon(Icons.edit_note, color: Colors.blue, size: 18),
                     const SizedBox(width: 8),
                     const Text('Editing message',
                         style: TextStyle(
@@ -337,42 +356,51 @@ class _TipsScreenState extends ConsumerState<TipsReviewScreen> {
                           _messageController.clear();
                         });
                       },
-                      child: const Icon(Icons.close,
-                          color: AppColors.textSecondary, size: 16),
+                      child:
+                          const Icon(Icons.close, color: Colors.blue, size: 16),
                     ),
                   ],
                 ),
               ),
             Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                IconButton(
-                  icon: const Icon(Icons.add_a_photo_outlined,
-                      color: AppColors.neonPurple, size: 24),
-                  onPressed: () =>
-                      _pickAndUploadImages(_messageController.text.trim()),
-                ),
                 Expanded(
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.05),
-                      borderRadius: BorderRadius.circular(24),
+                      color: const Color(0xFF1F2C34),
+                      borderRadius: BorderRadius.circular(25),
                     ),
-                    child: TextField(
-                      controller: _messageController,
-                      style: const TextStyle(color: Colors.white, fontSize: 14),
-                      maxLines: 4,
-                      minLines: 1,
-                      decoration: InputDecoration(
-                        hintText: isEditing
-                            ? 'Edit message...'
-                            : 'Write a special tip...',
-                        hintStyle: const TextStyle(
-                            color: Colors.white24, fontSize: 14),
-                        border: InputBorder.none,
-                        contentPadding:
-                            const EdgeInsets.symmetric(vertical: 10),
-                      ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.add_a_photo_outlined,
+                              color: Colors.white60, size: 22),
+                          onPressed: () => _pickAndUploadImages(
+                              _messageController.text.trim()),
+                        ),
+                        Expanded(
+                          child: TextField(
+                            controller: _messageController,
+                            style: const TextStyle(
+                                color: Colors.white, fontSize: 16),
+                            maxLines: 5,
+                            minLines: 1,
+                            decoration: InputDecoration(
+                              hintText:
+                                  isEditing ? 'Edit message...' : 'Message',
+                              hintStyle: const TextStyle(
+                                  color: Colors.white30, fontSize: 16),
+                              border: InputBorder.none,
+                              contentPadding:
+                                  const EdgeInsets.symmetric(vertical: 10),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                      ],
                     ),
                   ),
                 ),
@@ -380,21 +408,13 @@ class _TipsScreenState extends ConsumerState<TipsReviewScreen> {
                 GestureDetector(
                   onTap: _sendTextMessage,
                   child: Container(
-                    padding: const EdgeInsets.all(10),
+                    padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                        color: isEditing ? Colors.blue : AppColors.neonPurple,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color:
-                                (isEditing ? Colors.blue : AppColors.neonPurple)
-                                    .withValues(alpha: 0.3),
-                            blurRadius: 8,
-                            offset: const Offset(0, 2),
-                          )
-                        ]),
+                      color: isEditing ? Colors.blue : const Color(0xFF00A884),
+                      shape: BoxShape.circle,
+                    ),
                     child: Icon(isEditing ? Icons.check : Icons.send,
-                        color: Colors.white, size: 20),
+                        color: Colors.white, size: 24),
                   ),
                 ),
               ],
@@ -529,10 +549,11 @@ class _TipsScreenState extends ConsumerState<TipsReviewScreen> {
   }
 
   void _scrollToBottom() {
+    // With reverse: true, the bottom is offset 0.
     Future.delayed(const Duration(milliseconds: 300), () {
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent,
+          0,
           duration: const Duration(milliseconds: 300),
           curve: Curves.easeOut,
         );

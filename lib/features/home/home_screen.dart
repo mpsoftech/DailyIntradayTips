@@ -1,9 +1,8 @@
-import 'package:dit_flutter/features/tips_review/tips_screen.dart';
+import 'package:dit_flutter/features/nifty_tips/nifty_tips_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../core/config/env_config.dart';
-import '../../core/network/api_client.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/widgets/banner_ad_widget.dart';
 import '../home/home_provider.dart';
 import 'widgets/price_update_effect.dart';
 import '../../core/models/tip.dart';
@@ -18,6 +17,8 @@ import '../watchlist/watchlist_screen.dart';
 import '../profile/profile_provider.dart';
 import '../../core/models/user_model.dart';
 import '../../core/router/auth_state.dart';
+import '../../core/providers/view_tracker_provider.dart';
+import '../../core/providers/notification_providers.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -41,18 +42,23 @@ class HomeScreen extends ConsumerWidget {
                 children: [
                   const SizedBox(height: 16),
                   userAsync.when(
-                    data: (user) =>
-                        _buildHeader(context, homeState.isMarketOpen, user),
-                    loading: () =>
-                        _buildHeader(context, homeState.isMarketOpen, null),
-                    error: (_, __) =>
-                        _buildHeader(context, homeState.isMarketOpen, null),
+                    data: (user) => _buildHeader(
+                        context, ref, homeState.isMarketOpen, user),
+                    loading: () => _buildHeader(
+                        context, ref, homeState.isMarketOpen, null),
+                    error: (_, __) => _buildHeader(
+                        context, ref, homeState.isMarketOpen, null),
                   ),
                   const SizedBox(height: 24),
                   _buildMarketSentimentCard(homeState.averageChange),
                   const SizedBox(height: 20),
                   _buildIndicesRow(homeState.nifty, homeState.bankNifty),
-                  const SizedBox(height: 24),
+                  if (!(userAsync.value?.isPremium ?? false)) ...[
+                    const SizedBox(height: 16),
+                    const BannerAdWidget(),
+                    const SizedBox(height: 16),
+                  ] else
+                    const SizedBox(height: 24),
                   _buildSectionHeader('Today\'s Top Picks',
                       icon: Icons.local_fire_department_rounded,
                       iconColor: Colors.orange,
@@ -62,16 +68,37 @@ class HomeScreen extends ConsumerWidget {
                                 builder: (context) => const TipsScreen()),
                           )),
                   const SizedBox(height: 12),
-                  if (homeState.tips.isNotEmpty)
-                    _buildTopPickCard(
-                        homeState.tips.first, homeState.topPickQuote),
+                  if (homeState.tips.isNotEmpty) ...[
+                    Builder(
+                      builder: (context) {
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          ref
+                              .read(viewedTipsProvider.notifier)
+                              .markAsViewed(homeState.tips.first.company);
+                        });
+                        return _buildTopPickCard(
+                          homeState.tips.first,
+                          homeState.topPickQuote,
+                          isAdmin: isAdmin,
+                          onToggleTarget: (isDone) {
+                            ref
+                                .read(marketDataServiceProvider)
+                                .updateTipTargetStatus(
+                                    homeState.tips.first.company, isDone);
+                          },
+                        );
+                      },
+                    ),
+                  ],
                   const SizedBox(height: 24),
                   _buildSectionHeader('My Watchlist',
                       icon: Icons.star_rounded,
                       iconColor: Colors.amber,
                       trailingText: 'Add stocks to track'),
                   const SizedBox(height: 12),
-                  _buildWatchlistGrid(context),
+                  _buildWatchlistGrid(context, ref),
+                  const SizedBox(height: 24),
+
                   const SizedBox(height: 100), // Space for bottom nav
                 ],
               ),
@@ -111,7 +138,7 @@ class HomeScreen extends ConsumerWidget {
   }
 
   Widget _buildHeader(
-      BuildContext context, bool isMarketOpen, UserModel? user) {
+      BuildContext context, WidgetRef ref, bool isMarketOpen, UserModel? user) {
     final initial =
         user?.name.isNotEmpty == true ? user!.name[0].toUpperCase() : 'G';
     return Row(
@@ -168,7 +195,7 @@ class HomeScreen extends ConsumerWidget {
                 ),
                 const SizedBox(width: 12),
                 GestureDetector(
-                  onTap: () => MembershipDialog.show(context),
+                  onTap: () => MembershipDialog.show(context, ref),
                   child: _buildHeaderIcon(Icons.workspace_premium,
                       iconColor: AppColors.neonGold),
                 ),
@@ -367,7 +394,12 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildTopPickCard(Tip tip, Quote? quote) {
+  Widget _buildTopPickCard(
+    Tip tip,
+    Quote? quote, {
+    bool isAdmin = false,
+    Function(bool)? onToggleTarget,
+  }) {
     final double entry =
         double.tryParse(tip.buyPrice.replaceAll('₹', '').trim()) ?? 0.0;
     final double current = quote?.currentPrice ?? 0.0;
@@ -375,6 +407,21 @@ class HomeScreen extends ConsumerWidget {
     final String roi = entry > 0 && current > 0
         ? '${((current - entry) / entry * 100).toStringAsFixed(2)}%'
         : '0.00%';
+
+    // Calculate progress towards first target
+    double progress = 0.0;
+    if (entry > 0 && tip.price.isNotEmpty) {
+      final double target =
+          double.tryParse(tip.price.first.replaceAll('₹', '').trim()) ?? 0.0;
+      if (target > 0) {
+        if (tip.bs.toLowerCase().contains('buy')) {
+          progress = ((current - entry) / (target - entry)).clamp(0.0, 1.0);
+        } else {
+          // For Sell tips
+          progress = ((entry - current) / (entry - target)).clamp(0.0, 1.0);
+        }
+      }
+    }
 
     return PriceUpdateEffect(
       value: current,
@@ -395,6 +442,19 @@ class HomeScreen extends ConsumerWidget {
                 const Text('Premium Pick',
                     style: TextStyle(color: AppColors.neonGold, fontSize: 12)),
                 const Spacer(),
+                if (isAdmin) ...[
+                  GestureDetector(
+                    onTap: () => onToggleTarget?.call(!tip.targetDone),
+                    child: Icon(
+                      tip.targetDone
+                          ? Icons.check_circle
+                          : Icons.check_circle_outline,
+                      color: tip.targetDone ? Colors.green : Colors.white24,
+                      size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                ],
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -404,19 +464,20 @@ class HomeScreen extends ConsumerWidget {
                     border:
                         Border.all(color: Colors.green.withValues(alpha: 0.2)),
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
-                      Text('High Confidence',
-                          style: TextStyle(color: Colors.green, fontSize: 10)),
-                      SizedBox(width: 4),
-                      Icon(Icons.check_circle_outline,
+                      Text(tip.category ?? 'High Confidence',
+                          style: const TextStyle(
+                              color: Colors.green, fontSize: 10)),
+                      const SizedBox(width: 4),
+                      const Icon(Icons.check_circle_outline,
                           color: Colors.green, size: 12),
                     ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
             Row(
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
@@ -440,36 +501,41 @@ class HomeScreen extends ConsumerWidget {
                           fontWeight: FontWeight.bold)),
                 ),
                 const Spacer(),
-                // Placeholder for Sparkline
+                // Sparkline with progress
                 SizedBox(
                   width: 80,
                   height: 40,
-                  child: CustomPaint(painter: _SparklinePainter(isProfit)),
+                  child: CustomPaint(
+                      painter:
+                          _SparklinePainter(isProfit, percentage: progress)),
                 ),
               ],
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 8),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 _buildPickDetail('Entry', '₹${tip.buyPrice}'),
-                _buildPickDetail('Target',
-                    tip.price.isNotEmpty ? '₹${tip.price.first}' : '-'),
+                _buildPickDetail(
+                  'Target',
+                  tip.price.isNotEmpty ? '₹${tip.price.first}' : '-',
+                  showCheck: tip.targetDone,
+                ),
                 _buildPickDetail('SL', tip.stopLoss ?? '₹${tip.sellRate}'),
                 _buildPickDetail('ROI', (isProfit ? '+' : '') + roi,
                     valueColor: isProfit ? Colors.green : Colors.red),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
             const Divider(color: Colors.white10),
             const SizedBox(height: 8),
-            const Row(
+            Row(
               children: [
-                Icon(Icons.visibility_outlined,
+                const Icon(Icons.visibility_outlined,
                     color: AppColors.textSecondary, size: 16),
-                SizedBox(width: 6),
-                Text('1.2K',
-                    style: TextStyle(
+                const SizedBox(width: 6),
+                Text(tip.formattedViews,
+                    style: const TextStyle(
                         color: AppColors.textSecondary, fontSize: 12)),
               ],
             ),
@@ -479,8 +545,12 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildPickDetail(String label, String value,
-      {Color valueColor = Colors.white}) {
+  Widget _buildPickDetail(
+    String label,
+    String value, {
+    Color valueColor = Colors.white,
+    bool showCheck = false,
+  }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -488,14 +558,26 @@ class HomeScreen extends ConsumerWidget {
             style:
                 const TextStyle(color: AppColors.textSecondary, fontSize: 11)),
         const SizedBox(height: 4),
-        Text(value,
-            style: TextStyle(
-                color: valueColor, fontSize: 16, fontWeight: FontWeight.bold)),
+        Row(
+          children: [
+            Text(value,
+                style: TextStyle(
+                    color: valueColor,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold)),
+            if (showCheck) ...[
+              const SizedBox(width: 4),
+              const Icon(Icons.check, color: Colors.green, size: 16),
+            ]
+          ],
+        ),
       ],
     );
   }
 
-  Widget _buildWatchlistGrid(BuildContext context) {
+  Widget _buildWatchlistGrid(BuildContext context, WidgetRef ref) {
+    final unreadNiftyCount = ref.watch(unreadNiftyTipsCountProvider);
+
     return GridView.count(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
@@ -521,9 +603,14 @@ class HomeScreen extends ConsumerWidget {
         GestureDetector(
           onTap: () => Navigator.push(
             context,
-            MaterialPageRoute(builder: (context) => const TipsReviewScreen()),
+            MaterialPageRoute(builder: (context) => const NiftyTipsScreen()),
           ),
-          child: _buildGridItem('Tips', Icons.stars, AppColors.neonGold),
+          child: _buildGridItem(
+            'Nifty Tips',
+            Icons.stars,
+            AppColors.neonGold,
+            badgeCount: unreadNiftyCount,
+          ),
         ),
         _buildGridItem('Rewards', Icons.card_giftcard, AppColors.neonGold),
         GestureDetector(
@@ -548,21 +635,52 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildGridItem(String title, IconData icon, Color color) {
+  Widget _buildGridItem(String title, IconData icon, Color color,
+      {int badgeCount = 0}) {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.bgDarkCard,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+      child: Stack(
+        alignment: Alignment.center,
         children: [
-          Icon(icon, color: color, size: 24),
-          const SizedBox(height: 4),
-          Text(title,
-              style: const TextStyle(
-                  color: AppColors.textSecondary, fontSize: 12)),
+          Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, color: color, size: 24),
+              const SizedBox(height: 4),
+              Text(title,
+                  style: const TextStyle(
+                      color: AppColors.textSecondary, fontSize: 12)),
+            ],
+          ),
+          if (badgeCount > 0)
+            Positioned(
+              top: 8,
+              right: 12,
+              child: Container(
+                padding: const EdgeInsets.all(4),
+                decoration: const BoxDecoration(
+                  color: AppColors.red,
+                  shape: BoxShape.circle,
+                ),
+                constraints: const BoxConstraints(
+                  minWidth: 16,
+                  minHeight: 16,
+                ),
+                child: Text(
+                  '$badgeCount',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
+                  textAlign: Alignment.center.x == 0 ? TextAlign.center : null,
+                ),
+              ),
+            ),
         ],
       ),
     );
@@ -571,14 +689,22 @@ class HomeScreen extends ConsumerWidget {
 
 class _SparklinePainter extends CustomPainter {
   final bool isProfit;
-  _SparklinePainter(this.isProfit);
+  final double percentage;
+
+  _SparklinePainter(this.isProfit, {this.percentage = 0.5});
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = isProfit ? Colors.green : Colors.red
+    final trackPaint = Paint()
+      ..color = (isProfit ? Colors.green : Colors.red).withValues(alpha: 0.1)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2;
+
+    final progressPaint = Paint()
+      ..color = isProfit ? Colors.green : Colors.red
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5
+      ..strokeCap = StrokeCap.round;
 
     final path = Path();
     if (isProfit) {
@@ -597,9 +723,38 @@ class _SparklinePainter extends CustomPainter {
       path.lineTo(size.width, size.height * 0.8);
     }
 
-    canvas.drawPath(path, paint);
+    // Draw full track
+    canvas.drawPath(path, trackPaint);
+
+    // Draw progress sub-path
+    final metrics = path.computeMetrics();
+    for (final metric in metrics) {
+      final extractPath = metric.extractPath(0, metric.length * percentage);
+      canvas.drawPath(extractPath, progressPaint);
+
+      // Add a gradient fill under the progress
+      final fillPath = Path()
+        ..addPath(extractPath, Offset.zero)
+        ..lineTo(size.width * percentage, size.height)
+        ..lineTo(0, size.height)
+        ..close();
+
+      final fillPaint = Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            (isProfit ? Colors.green : Colors.red).withValues(alpha: 0.2),
+            Colors.transparent
+          ],
+        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height))
+        ..style = PaintingStyle.fill;
+
+      canvas.drawPath(fillPath, fillPaint);
+    }
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _SparklinePainter oldDelegate) =>
+      oldDelegate.isProfit != isProfit || oldDelegate.percentage != percentage;
 }

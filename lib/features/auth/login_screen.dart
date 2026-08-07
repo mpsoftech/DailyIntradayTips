@@ -1,6 +1,9 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
+import '../../core/config/env_config.dart';
 import '../../core/theme/app_colors.dart';
 
 /// Updated LoginScreen to match the provided UI design.
@@ -126,21 +129,21 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
 
             // Top Right Skip Button
-            Positioned(
-              top: 8,
-              right: 16,
-              child: TextButton(
-                onPressed: () => context.go('/home'),
-                child: const Text(
-                  'Skip',
-                  style: TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-            ),
+            // Positioned(
+            //   top: 8,
+            //   right: 16,
+            //   child: TextButton(
+            //     onPressed: () => context.go('/home'),
+            //     child: const Text(
+            //       'Skip',
+            //       style: TextStyle(
+            //         color: AppColors.textSecondary,
+            //         fontSize: 16,
+            //         fontWeight: FontWeight.w500,
+            //       ),
+            //     ),
+            //   ),
+            // ),
 
             // Scrollable Content
             SingleChildScrollView(
@@ -270,6 +273,16 @@ class _LoginScreenState extends State<LoginScreen> {
                                         color: Colors.blue.shade400,
                                         decoration: TextDecoration.underline,
                                       ),
+                                      recognizer: TapGestureRecognizer()
+                                        ..onTap = () async {
+                                          final url = Uri.parse(
+                                              EnvConfig.termsAndConditionsUrl);
+                                          if (await canLaunchUrl(url)) {
+                                            await launchUrl(url,
+                                                mode: LaunchMode
+                                                    .externalApplication);
+                                          }
+                                        },
                                     ),
                                     const TextSpan(text: ' and '),
                                     TextSpan(
@@ -278,6 +291,16 @@ class _LoginScreenState extends State<LoginScreen> {
                                         color: Colors.blue.shade400,
                                         decoration: TextDecoration.underline,
                                       ),
+                                      recognizer: TapGestureRecognizer()
+                                        ..onTap = () async {
+                                          final url = Uri.parse(
+                                              EnvConfig.privacyPolicyUrl);
+                                          if (await canLaunchUrl(url)) {
+                                            await launchUrl(url,
+                                                mode: LaunchMode
+                                                    .externalApplication);
+                                          }
+                                        },
                                     ),
                                   ],
                                 ),
@@ -337,30 +360,42 @@ class _LoginScreenState extends State<LoginScreen> {
                         const SizedBox(height: 20),
 
                         // Support Row
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(4),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.2),
-                                shape: BoxShape.circle,
+                        GestureDetector(
+                          onTap: () async {
+                            const message =
+                                'Hello Support, I am facing an issue with logging into the DIT app.';
+                            final whatsappUrl =
+                                'https://wa.me/${EnvConfig.primaryWhatsAppNumber}?text=${Uri.encodeComponent(message)}';
+                            if (await canLaunchUrl(Uri.parse(whatsappUrl))) {
+                              await launchUrl(Uri.parse(whatsappUrl),
+                                  mode: LaunchMode.externalApplication);
+                            }
+                          },
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(4),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withOpacity(0.2),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.question_mark_rounded,
+                                  size: 12,
+                                  color: Colors.white,
+                                ),
                               ),
-                              child: const Icon(
-                                Icons.question_mark_rounded,
-                                size: 12,
-                                color: Colors.white,
+                              const SizedBox(width: 8),
+                              const Text(
+                                'Login issues? Contact Support',
+                                style: TextStyle(
+                                  color: AppColors.textSecondary,
+                                  fontSize: 13,
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: 8),
-                            const Text(
-                              'Login issues? Contact Support',
-                              style: TextStyle(
-                                color: AppColors.textSecondary,
-                                fontSize: 13,
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ],
                     ),

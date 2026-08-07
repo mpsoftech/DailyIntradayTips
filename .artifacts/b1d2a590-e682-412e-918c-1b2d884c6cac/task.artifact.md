@@ -1,0 +1,3 @@
+- [x] Revert `updatedAt` refresh in `market_data_service.dart`.
+- [x] Revert `updatedAt` refresh in `tips_screen.dart`.
+- [x] Verify that tips stay in their original sort order after update.

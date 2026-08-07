@@ -49,4 +49,5 @@ class AppColors {
   static const gradSuccessStart = green;
 
   static const dividerColor = Color(0xFF1F2937);
+  static const scBgColor = Color(0xFF0D1823);
 }

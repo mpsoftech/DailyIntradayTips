@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../features/splash/splash_screen.dart';
 import '../../features/auth/login_screen.dart';
 import '../../features/auth/otp_screen.dart';
 import '../../features/home/home_shell.dart';
@@ -13,20 +12,20 @@ final appRouterProvider = Provider<GoRouter>((ref) {
   final auth = ref.watch(authControllerProvider);
 
   return GoRouter(
-    initialLocation: '/login',
+    initialLocation: '/home',
     redirect: (context, state) {
-      final loggingIn = state.matchedLocation == '/login' ||
-          state.matchedLocation == '/otp' ||
-          state.matchedLocation == '/splash';
+      if (!auth.isInitialized) return null;
+
+      final loggingIn =
+          state.matchedLocation == '/login' || state.matchedLocation == '/otp';
 
       if (!auth.isLoggedIn && !loggingIn) return '/login';
-      if (auth.isLoggedIn && loggingIn && state.matchedLocation != '/splash') {
+      if (auth.isLoggedIn && loggingIn) {
         return auth.isAdmin ? '/admin' : '/home';
       }
       return null;
     },
     routes: [
-      GoRoute(path: '/splash', builder: (_, __) => const SplashScreen()),
       GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
       GoRoute(
         path: '/otp',

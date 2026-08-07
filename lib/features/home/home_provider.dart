@@ -74,7 +74,21 @@ class HomeNotifier extends StateNotifier<HomeState> {
   void _listenToTips() {
     _tipsSubscription?.cancel();
     _tipsSubscription = _service.getTipsStream().listen((tips) {
-      state = state.copyWith(tips: tips);
+      if (tips.isEmpty) return;
+      // Ensure tips are sorted: Active first, then by recency (updatedAt DESC)
+      final sortedTips = List<Tip>.from(tips)
+        ..sort((a, b) {
+          // 1. Target Done at bottom
+          if (a.targetDone != b.targetDone) {
+            return a.targetDone ? 1 : -1;
+          }
+          // 2. Latest at top
+          final timeSort = b.updatedAt.compareTo(a.updatedAt);
+          if (timeSort != 0) return timeSort;
+          // 3. Alphabetical fallback
+          return a.company.compareTo(b.company);
+        });
+      state = state.copyWith(tips: sortedTips);
       _updateAllVisibleQuotes();
     });
   }
@@ -83,8 +97,20 @@ class HomeNotifier extends StateNotifier<HomeState> {
     state = state.copyWith(isLoading: true);
     try {
       final tips = await _service.fetchTips();
+      // Ensure tips are sorted: Active first, then by recency (updatedAt DESC)
+      final sortedTips = List<Tip>.from(tips)
+        ..sort((a, b) {
+          if (a.targetDone != b.targetDone) {
+            return a.targetDone ? 1 : -1;
+          }
+          final timeSort = b.updatedAt.compareTo(a.updatedAt);
+          if (timeSort != 0) return timeSort;
+          return a.company.compareTo(b.company);
+        });
       state = state.copyWith(
-          tips: tips, isMarketOpen: _service.isMarketOpen(), isLoading: false);
+          tips: sortedTips,
+          isMarketOpen: _service.isMarketOpen(),
+          isLoading: false);
       _updateIndices();
       _updateAllVisibleQuotes();
     } catch (e) {

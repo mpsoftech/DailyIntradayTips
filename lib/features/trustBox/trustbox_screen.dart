@@ -90,72 +90,9 @@ class _TrustBoxScreenState extends ConsumerState<TrustBoxScreen> {
             onPressed: () => Navigator.pop(context),
             child: const Text('Cancel'),
           ),
-          ElevatedButton(
-            onPressed: () async {
-              Navigator.pop(context);
-              _performMigration();
-            },
-            child: const Text('Start Migration'),
-          ),
         ],
       ),
     );
-  }
-
-  Future<void> _performMigration() async {
-    try {
-      if (!mounted) return;
-
-      // 1. Check if user is authenticated with Firebase
-      final user = FirebaseAuth.instance.currentUser;
-      if (user == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Please log in again to perform migration.'),
-            backgroundColor: AppColors.red,
-          ),
-        );
-        return;
-      }
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Migration started...')),
-      );
-
-      final count = await ApiClient.instance.migrateTrustBoxData();
-
-      if (!mounted) return;
-
-      if (count > 0) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Successfully migrated $count items!'),
-            backgroundColor: Colors.green,
-          ),
-        );
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('No legacy data found to migrate.'),
-            backgroundColor: Colors.orange,
-          ),
-        );
-      }
-    } catch (e) {
-      if (!mounted) return;
-      String errorMessage = e.toString();
-      if (errorMessage.contains('Permission denied')) {
-        errorMessage = 'Access denied. Please check your admin privileges.';
-      }
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Migration failed: $errorMessage'),
-          backgroundColor: AppColors.red,
-          duration: const Duration(seconds: 5),
-        ),
-      );
-    }
   }
 
   void _showAmountDialog(BuildContext context, String type) {

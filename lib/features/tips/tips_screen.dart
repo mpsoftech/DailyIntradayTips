@@ -8,9 +8,12 @@ import '../../core/router/auth_state.dart';
 import '../../core/network/api_client.dart';
 import '../../core/services/notification_service.dart';
 
+import '../../core/widgets/banner_ad_widget.dart';
 import '../membership/membership_dialog.dart';
 
 import '../profile/profile_provider.dart';
+import '../../core/providers/view_tracker_provider.dart';
+import '../../core/providers/notification_providers.dart';
 
 class TipsScreen extends ConsumerStatefulWidget {
   const TipsScreen({super.key});
@@ -28,6 +31,17 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
     'Intraday',
     'Special'
   ];
+
+  @override
+  void initState() {
+    super.initState();
+    // Reset unread count when screen is opened
+    Future.delayed(Duration.zero, () {
+      if (mounted) {
+        ref.read(unreadTipsCountProvider.notifier).reset();
+      }
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -148,27 +162,34 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
                           ),
                         )
                       : ListView.separated(
+                          key: const PageStorageKey('tips_list_view'),
                           padding: const EdgeInsets.fromLTRB(20, 0, 20, 120),
-                          itemCount: tips.length +
-                              (isPremium ? 1 : 2), // Banner + Tips + Ad
+                          itemCount: isPremium ? tips.length : tips.length + 2,
                           separatorBuilder: (context, index) =>
                               const SizedBox(height: 24),
                           itemBuilder: (context, index) {
-                            if (index == 0) return _buildMembershipBanner();
-
-                            // If Premium, hide ad at index 2
-                            // if (!isPremium && index == 2) {
-                            //   return _buildAdPlaceholder();
-                            // }
+                            if (!isPremium) {
+                              if (index == 0) return _buildMembershipBanner();
+                              if (index == 2) return const BannerAdWidget();
+                            }
 
                             final tipIndex = isPremium
-                                ? index - 1
+                                ? index
                                 : (index > 2 ? index - 2 : index - 1);
 
-                            if (tipIndex >= tips.length)
-                              return const SizedBox(height: 80);
+                            if (tipIndex < 0 || tipIndex >= tips.length) {
+                              return const SizedBox.shrink();
+                            }
 
                             final tip = tips[tipIndex];
+
+                            // Track view
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              ref
+                                  .read(viewedTipsProvider.notifier)
+                                  .markAsViewed(tip.company);
+                            });
+
                             final quote = homeState.quotes[tip.company];
                             return _buildTipCard(
                               tip: tip,
@@ -197,6 +218,7 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
     final stopLossController =
         TextEditingController(text: existingTip?.stopLoss ?? '');
     String selectedCategoryInDialog = existingTip?.category ?? 'Intraday';
+    bool targetDoneInDialog = existingTip?.targetDone ?? false;
 
     showDialog(
       context: context,
@@ -284,6 +306,27 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
                     hint: 'e.g. 2400',
                     keyboardType: TextInputType.number,
                   ),
+                  const SizedBox(height: 16),
+
+                  // Target Done Toggle
+                  Theme(
+                    data: ThemeData(unselectedWidgetColor: Colors.white24),
+                    child: CheckboxListTile(
+                      title: const Text('Target Achieved',
+                          style: TextStyle(color: Colors.white, fontSize: 14)),
+                      value: targetDoneInDialog,
+                      activeColor: AppColors.neonPurple,
+                      checkColor: Colors.white,
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      onChanged: (val) {
+                        setDialogState(() {
+                          targetDoneInDialog = val ?? false;
+                        });
+                      },
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -317,6 +360,10 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
                   'category': selectedCategoryInDialog,
                   'time': existingTip?.time ??
                       DateTime.now().toString().substring(11, 16),
+                  'views': existingTip?.views ?? 0,
+                  'updatedAt': existingTip?.updatedAt ??
+                      DateTime.now().millisecondsSinceEpoch,
+                  'targetDone': targetDoneInDialog,
                 };
 
                 try {
@@ -326,9 +373,6 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
                       .collection('Tips')
                       .doc(symbol)
                       .set(tipData);
-
-                  // Also save to RTDB
-                  await ApiClient.instance.ref('Tips/$symbol').set(tipData);
 
                   if (context.mounted) Navigator.pop(context);
                 } catch (e) {
@@ -367,7 +411,6 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
                     .collection('Tips')
                     .doc(symbol)
                     .delete();
-                await ApiClient.instance.ref('Tips/$symbol').remove();
                 if (context.mounted) Navigator.pop(context);
               } catch (e) {
                 if (context.mounted) {
@@ -425,7 +468,7 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
 
   Widget _buildMembershipBanner() {
     return GestureDetector(
-      onTap: () => MembershipDialog.show(context),
+      onTap: () => MembershipDialog.show(context, ref),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
         decoration: BoxDecoration(
@@ -443,7 +486,7 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
             const SizedBox(width: 12),
             const Expanded(
               child: Text(
-                'Become Gold Member',
+                'Become Pro Member',
                 style: TextStyle(
                   color: Color(0xFF6B4200),
                   fontWeight: FontWeight.bold,
@@ -497,6 +540,19 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
               const Spacer(),
               if (isAdmin) ...[
                 IconButton(
+                  icon: Icon(
+                    tip.targetDone
+                        ? Icons.check_circle
+                        : Icons.check_circle_outline,
+                    color: tip.targetDone ? Colors.green : Colors.white24,
+                    size: 20,
+                  ),
+                  onPressed: () => ref
+                      .read(marketDataServiceProvider)
+                      .updateTipTargetStatus(tip.company, !tip.targetDone),
+                  tooltip: 'Mark Target Done',
+                ),
+                IconButton(
                   icon: const Icon(Icons.edit, color: Colors.blue, size: 20),
                   onPressed: () => _showAddTipDialog(context, existingTip: tip),
                 ),
@@ -515,12 +571,13 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
                     border:
                         Border.all(color: Colors.green.withValues(alpha: 0.2)),
                   ),
-                  child: const Row(
+                  child: Row(
                     children: [
-                      Text('High Confidence',
-                          style: TextStyle(color: Colors.green, fontSize: 10)),
-                      SizedBox(width: 4),
-                      Icon(Icons.check_circle_outline,
+                      Text(tip.category ?? 'High Confidence',
+                          style: const TextStyle(
+                              color: Colors.green, fontSize: 10)),
+                      const SizedBox(width: 4),
+                      const Icon(Icons.check_circle_outline,
                           color: Colors.green, size: 12),
                     ],
                   ),
@@ -566,7 +623,7 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
               _buildPickDetail('Entry', '₹${tip.buyPrice}'),
               _buildPickDetail(
                   'Target', tip.price.isNotEmpty ? '₹${tip.price.first}' : '-',
-                  showCheck: true),
+                  showCheck: tip.targetDone),
               _buildPickDetail('SL', tip.stopLoss ?? '₹${tip.sellRate}'),
               _buildPickDetail('ROI', (isProfit ? '+' : '') + roi,
                   valueColor: isProfit ? Colors.green : Colors.red),
@@ -578,9 +635,9 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
               const Icon(Icons.visibility_outlined,
                   color: AppColors.textSecondary, size: 16),
               const SizedBox(width: 6),
-              const Text('1.2K',
-                  style:
-                      TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+              Text(tip.formattedViews,
+                  style: const TextStyle(
+                      color: AppColors.textSecondary, fontSize: 12)),
               const Spacer(),
               Text(tip.time ?? 'Today',
                   style: const TextStyle(

@@ -4,11 +4,13 @@ import 'package:dit_flutter/core/config/env_config.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/network/api_client.dart';
 import '../../core/theme/app_colors.dart';
 import '../profile/profile_provider.dart';
+import 'membership_provider.dart';
 
 class PaymentDialog extends ConsumerStatefulWidget {
   final String planName;
@@ -128,6 +130,8 @@ class _PaymentDialogState extends ConsumerState<PaymentDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final pendingRequest = ref.watch(pendingMembershipRequestProvider);
+
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.bgDarkCard,
@@ -147,7 +151,9 @@ class _PaymentDialogState extends ConsumerState<PaymentDialog> {
               children: [
                 Expanded(
                   child: Text(
-                    'Pay for ${widget.planName} Plan (${widget.price})',
+                    pendingRequest.value != null
+                        ? 'Request Status'
+                        : 'Pay for ${widget.planName} Plan (${widget.price})',
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 18,
@@ -171,97 +177,252 @@ class _PaymentDialogState extends ConsumerState<PaymentDialog> {
             ),
             const SizedBox(height: 32),
 
-            // QR Code Image Placeholder
-            Container(
-              width: 240,
-              height: 240,
-              decoration: BoxDecoration(
-                color: Colors.black,
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: Image.network(
-                  'https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=upi://pay?pa=mpcreative@upi&pn=DIT&am=${widget.price.replaceAll('₹', '')}&cu=INR',
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => const Icon(
-                    Icons.qr_code_2,
-                    size: 100,
-                    color: Colors.white24,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 24),
-
-            // Image Picker Section
-            GestureDetector(
-              onTap: _pickImage,
-              child: Container(
-                width: double.infinity,
-                height: 120,
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.05),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: _image != null
-                        ? AppColors.neonGreen
-                        : Colors.white.withOpacity(0.1),
-                    style: BorderStyle.solid,
-                  ),
-                ),
-                child: _image != null
-                    ? ClipRRect(
-                        borderRadius: BorderRadius.circular(16),
-                        child: Image.file(_image!, fit: BoxFit.cover),
-                      )
-                    : const Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.add_a_photo_outlined,
-                              color: AppColors.neonGold, size: 32),
-                          SizedBox(height: 8),
-                          Text(
-                            'Tap to add payment screenshot',
-                            style: TextStyle(
-                                color: AppColors.textSecondary, fontSize: 13),
-                          ),
-                        ],
-                      ),
-              ),
-            ),
-            const SizedBox(height: 32),
-
-            // Action Button
-            ElevatedButton(
-              onPressed: _isSubmitting ? null : _submitRequest,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.neonBlue,
-                foregroundColor: Colors.white,
-                minimumSize: const Size(double.infinity, 56),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                elevation: 0,
-              ),
-              child: _isSubmitting
-                  ? const SizedBox(
-                      height: 24,
-                      width: 24,
-                      child: CircularProgressIndicator(
-                          color: Colors.white, strokeWidth: 2),
-                    )
-                  : const Text(
-                      'Send Payment Screenshot',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+            pendingRequest.when(
+              data: (request) {
+                if (request == null) return _buildPaymentForm(context);
+                return _buildPendingStatus(context, request);
+              },
+              loading: () => const Center(
+                  child: Padding(
+                padding: EdgeInsets.all(40),
+                child: CircularProgressIndicator(color: AppColors.neonPurple),
+              )),
+              error: (err, _) => _buildPaymentForm(context),
             ),
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildPendingStatus(BuildContext context, request) {
+    return Column(
+      children: [
+        Container(
+          width: 80,
+          height: 80,
+          decoration: BoxDecoration(
+            color: AppColors.neonGold.withValues(alpha: 0.1),
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(Icons.history_rounded,
+              color: AppColors.neonGold, size: 40),
+        ),
+        const SizedBox(height: 24),
+        const Text(
+          'Request Already Sent',
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 12),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Text(
+            'Your membership request for the ${request.planName} plan has been sent and is currently being processed by our team.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.6),
+              fontSize: 14,
+              height: 1.5,
+            ),
+          ),
+        ),
+        const SizedBox(height: 32),
+        const Divider(color: Colors.white10),
+        const SizedBox(height: 32),
+        const Text(
+          'Have questions?',
+          style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+        ),
+        const SizedBox(height: 16),
+        ElevatedButton.icon(
+          onPressed: () async {
+            final message =
+                'Hello Support, I have a question regarding my pending membership request for the ${request.planName} plan.';
+            final whatsappUrl =
+                'https://wa.me/${EnvConfig.primaryWhatsAppNumber}?text=${Uri.encodeComponent(message)}';
+
+            if (await canLaunchUrl(Uri.parse(whatsappUrl))) {
+              await launchUrl(Uri.parse(whatsappUrl),
+                  mode: LaunchMode.externalApplication);
+            }
+          },
+          icon: const Icon(Icons.chat_bubble_outline_rounded, size: 20),
+          label: const Text('Contact Support on WhatsApp'),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.neonGreen.withValues(alpha: 0.1),
+            foregroundColor: AppColors.neonGreen,
+            minimumSize: const Size(double.infinity, 56),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: const BorderSide(color: AppColors.neonGreen, width: 1.5),
+            ),
+            elevation: 0,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPaymentForm(BuildContext context) {
+    return Column(
+      children: [
+        // QR Code Image Placeholder
+        Container(
+          width: 240,
+          height: 240,
+          decoration: BoxDecoration(
+            color: Colors.black,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: Image.asset(
+              'assets/images/payment_qr.jpeg',
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) => const Icon(
+                Icons.qr_code_2,
+                size: 100,
+                color: Colors.white24,
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 24),
+
+        // UPI ID Section
+        const Text(
+          'OR Pay via UPI ID',
+          style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          decoration: BoxDecoration(
+            color: Colors.white.withOpacity(0.05),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.white.withOpacity(0.1)),
+          ),
+          child: Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'dit.patel@fam',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1.1,
+                  ),
+                ),
+              ),
+              GestureDetector(
+                onTap: () {
+                  Clipboard.setData(const ClipboardData(text: 'dit.patel@fam'));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('UPI ID copied to clipboard!'),
+                      duration: Duration(seconds: 1),
+                    ),
+                  );
+                },
+                child: const Icon(Icons.copy_rounded,
+                    color: AppColors.neonPurple, size: 20),
+              ),
+              const SizedBox(width: 16),
+              GestureDetector(
+                onTap: () async {
+                  final am = widget.price.replaceAll('₹', '').trim();
+                  final url = 'upi://pay?pa=dit.patel@fam&pn=DIT&am=$am&cu=INR';
+                  if (await canLaunchUrl(Uri.parse(url))) {
+                    await launchUrl(Uri.parse(url),
+                        mode: LaunchMode.externalApplication);
+                  } else {
+                    if (mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                            content: Text('No UPI app found on device')),
+                      );
+                    }
+                  }
+                },
+                child: const Icon(Icons.open_in_new_rounded,
+                    color: AppColors.neonBlue, size: 20),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+
+        // Image Picker Section
+        GestureDetector(
+          onTap: _pickImage,
+          child: Container(
+            width: double.infinity,
+            height: 120,
+            decoration: BoxDecoration(
+              color: Colors.white.withOpacity(0.05),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: _image != null
+                    ? AppColors.neonGreen
+                    : Colors.white.withOpacity(0.1),
+                style: BorderStyle.solid,
+              ),
+            ),
+            child: _image != null
+                ? ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: Image.file(_image!, fit: BoxFit.cover),
+                  )
+                : const Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(Icons.add_a_photo_outlined,
+                          color: AppColors.neonGold, size: 32),
+                      SizedBox(height: 8),
+                      Text(
+                        'Tap to add payment screenshot',
+                        style: TextStyle(
+                            color: AppColors.textSecondary, fontSize: 13),
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+        const SizedBox(height: 32),
+
+        // Action Button
+        ElevatedButton(
+          onPressed: _isSubmitting ? null : _submitRequest,
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.neonBlue,
+            foregroundColor: Colors.white,
+            minimumSize: const Size(double.infinity, 56),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            elevation: 0,
+          ),
+          child: _isSubmitting
+              ? const SizedBox(
+                  height: 24,
+                  width: 24,
+                  child: CircularProgressIndicator(
+                      color: Colors.white, strokeWidth: 2),
+                )
+              : const Text(
+                  'Send Payment Screenshot',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+        ),
+      ],
     );
   }
 }

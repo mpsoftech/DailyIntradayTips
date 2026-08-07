@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:pinput/pinput.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/config/env_config.dart';
 import '../../core/network/api_client.dart';
 import '../../core/router/auth_state.dart';
@@ -294,7 +295,16 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: TextButton(
-                            onPressed: () {},
+                            onPressed: () async {
+                              const message =
+                                  'Hello Support, I am facing an issue with logging into the DIT app.';
+                              final whatsappUrl =
+                                  'https://wa.me/${EnvConfig.primaryWhatsAppNumber}?text=${Uri.encodeComponent(message)}';
+                              if (await canLaunchUrl(Uri.parse(whatsappUrl))) {
+                                await launchUrl(Uri.parse(whatsappUrl),
+                                    mode: LaunchMode.externalApplication);
+                              }
+                            },
                             child: Text(
                               'Get Support',
                               style: TextStyle(

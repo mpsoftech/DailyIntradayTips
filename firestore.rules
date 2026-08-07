@@ -1,8 +1,57 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if true;
+
+    // Function to check if the user is an administrator
+    // Status is stored in the user profile document
+    function isAdmin(root) {
+      return request.auth != null &&
+             get(/databases/$(database)/documents/$(root)/Data/Users/$(request.auth.uid)).data.status in ['admin', 'premium'];
+    }
+
+    match /{root}/Data {
+
+      // Broadcast and Informational collections: Publicly readable, Admin writable
+      match /Tips/{tipId} {
+        allow read: if true;
+        allow write: if isAdmin(root);
+      }
+
+      match /IPOs/{ipoId} {
+        allow read: if true;
+        allow write: if isAdmin(root);
+      }
+
+      match /AppNews/{newsId} {
+        allow read: if true;
+        allow write: if isAdmin(root);
+      }
+
+      match /GlobalNews/{newsId} {
+        allow read: if true;
+        allow write: if isAdmin(root);
+      }
+
+      match /TrustBox/{itemId} {
+        allow read: if true;
+        allow write: if isAdmin(root);
+      }
+
+      match /SpecialTipsReview/{itemId} {
+        allow read: if true;
+        allow write: if isAdmin(root);
+      }
+
+      // User Profiles: Owners and Admins can read/write
+      match /Users/{userId} {
+        allow read: if request.auth != null && (request.auth.uid == userId || isAdmin(root));
+        allow write: if request.auth != null && (request.auth.uid == userId || isAdmin(root));
+      }
+
+      // Default deny for any other collections under Data
+      match /{allData=**} {
+        allow read, write: if isAdmin(root);
+      }
     }
   }
 }

@@ -1,7 +1,7 @@
 name: dit_flutter
 description: "Daily Intraday Tips (DIT)"
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.8.8+147
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
@@ -20,7 +20,6 @@ dependencies:
   firebase_core: ^4.12.1
   firebase_auth: ^6.5.6
   cloud_firestore: ^6.7.1
-  firebase_database: ^12.4.6
   firebase_messaging: ^16.4.3
   firebase_storage: ^13.4.5
   firebase_crashlytics: ^5.2.6
@@ -50,6 +49,7 @@ dependencies:
   fl_chart: ^1.2.0
   google_fonts: ^8.2.0
   flutter_svg: ^2.0.10+1
+  google_mobile_ads: ^9.0.0
 
   # Charts (candle/market data - richer than fl_chart if needed)
   # syncfusion_flutter_charts: ^26.2.14

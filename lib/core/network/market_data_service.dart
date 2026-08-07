@@ -16,13 +16,10 @@ class MarketDataService {
 
   Future<List<IpoItem>> fetchIpos(String status) async {
     try {
-      // 1. Try Firestore first
       final firestoreIpos = await fetchIposFromFirestore(status);
       if (firestoreIpos.isNotEmpty) {
         return firestoreIpos;
       }
-
-      // 2. Fallback to API
       return fetchIposFromApi(status);
     } catch (e) {
       print('Error fetching IPOs ($status): $e');
@@ -50,14 +47,12 @@ class MarketDataService {
         final List<dynamic> data = jsonResponse['data'] ?? [];
         List<IpoItem> ipos = data.map((e) => IpoItem.fromJson(e)).toList();
 
-        // Add GMP and Premium calculation
         for (var i = 0; i < ipos.length; i++) {
           final gmpData = await fetchGmpData(ipos[i].symbol);
           if (gmpData != null) {
             final avgGmp = gmpData['avgGmp'] as double;
             final premium = (avgGmp / ipos[i].maximumPrice) * 100;
 
-            // Updating the item with calculated values
             ipos[i] = IpoItem(
               id: ipos[i].id,
               symbol: ipos[i].symbol,
@@ -86,10 +81,7 @@ class MarketDataService {
   }
 
   Future<Map<String, double>?> fetchGmpData(String symbol) async {
-    // This is a placeholder. In a real scenario, you would fetch this from
-    // an unofficial market source or your own backend.
     try {
-      // For demonstration, returning mock values based on symbol
       if (symbol == 'INDOMIM') {
         return {'minGmp': 160.0, 'maxGmp': 164.0, 'avgGmp': 162.0};
       }
@@ -118,7 +110,6 @@ class MarketDataService {
             : response.data;
         final detail = IpoDetail.fromJson(jsonResponse['data']);
 
-        // Add GMP calculation for Detail
         final gmpData = await fetchGmpData(detail.symbol);
         if (gmpData != null) {
           final avgGmp = gmpData['avgGmp'] as double;
@@ -177,8 +168,6 @@ class MarketDataService {
       final response = await _dio.get(url);
       if (response.statusCode == 200 && response.data != null) {
         final quote = Quote.fromYahooJson(response.data, symbol);
-
-        // Save to cache mirroring Kotlin: PreferenceManager.getInstance().saveObject("cached_finnhub_$symbol", quote)
         await prefs.setString(cacheKey, json.encode(quote.toJson()));
         return quote;
       }
@@ -186,7 +175,6 @@ class MarketDataService {
       print('Error fetching quote for $symbol: $e');
     }
 
-    // Fallback to cache mirroring Kotlin logic
     final cachedData = prefs.getString(cacheKey);
     if (cachedData != null) {
       try {
@@ -224,34 +212,31 @@ class MarketDataService {
 
   Future<List<Tip>> fetchTips() async {
     try {
-      // Trying Firestore first
       final snapshot = await _apiClient.collection('Tips').get();
       if (snapshot.docs.isNotEmpty) {
-        return snapshot.docs
+        final tips = snapshot.docs
             .map((doc) => Tip.fromJson(doc.data() as Map<String, dynamic>))
             .toList();
+        tips.sort((a, b) {
+          if (a.targetDone != b.targetDone) {
+            return a.targetDone ? 1 : -1;
+          }
+          return b.updatedAt.compareTo(a.updatedAt);
+        });
+        return tips;
       }
 
-      // Fallback to Realtime Database
-      final rtdbSnapshot = await _apiClient.ref('Tips').get();
-      if (rtdbSnapshot.exists) {
-        final data = rtdbSnapshot.value;
-        if (data is List) {
-          return data
-              .where((e) => e != null)
-              .map((e) => Tip.fromJson(Map<String, dynamic>.from(e as Map)))
-              .toList();
-        } else if (data is Map) {
-          return data.values
-              .map((e) => Tip.fromJson(Map<String, dynamic>.from(e as Map)))
-              .toList();
-        }
-      }
-
-      // Fallback to REST API
       final response = await _apiClient.getTips();
       if (response.statusCode == 200 && response.data is List) {
-        return (response.data as List).map((e) => Tip.fromJson(e)).toList();
+        final tips =
+            (response.data as List).map((e) => Tip.fromJson(e)).toList();
+        tips.sort((a, b) {
+          if (a.targetDone != b.targetDone) {
+            return a.targetDone ? 1 : -1;
+          }
+          return b.updatedAt.compareTo(a.updatedAt);
+        });
+        return tips;
       }
     } catch (e) {
       print('Error fetching tips: $e');
@@ -260,75 +245,63 @@ class MarketDataService {
   }
 
   Stream<List<Tip>> getTipsStream() {
-    // Prefer Firestore stream
     return _apiClient.collection('Tips').snapshots().map((snapshot) {
       if (snapshot.docs.isNotEmpty) {
-        return snapshot.docs
+        final tips = snapshot.docs
             .map((doc) => Tip.fromJson(doc.data() as Map<String, dynamic>))
             .toList();
+        tips.sort((a, b) {
+          if (a.targetDone != b.targetDone) {
+            return a.targetDone ? 1 : -1;
+          }
+          return b.updatedAt.compareTo(a.updatedAt);
+        });
+        return tips;
       }
       return [];
     });
   }
 
-  /// Migrates data from Realtime Database to Firestore
-  Future<void> migrateDataToFirestore() async {
+  bool isMarketOpen() {
+    final now = DateTime.now();
+    final istNow = now.toUtc().add(const Duration(hours: 5, minutes: 30));
+
+    if (istNow.weekday == DateTime.saturday ||
+        istNow.weekday == DateTime.sunday) {
+      return false;
+    }
+
+    final currentTimeInMinutes = istNow.hour * 60 + istNow.minute;
+    const marketOpenMinutes = 9 * 60 + 15; // 9:15 AM
+    const marketCloseMinutes = 15 * 60 + 30; // 3:30 PM
+
+    return currentTimeInMinutes >= marketOpenMinutes &&
+        currentTimeInMinutes < marketCloseMinutes;
+  }
+
+  Future<void> incrementTipViews(String symbol) async {
     try {
-      final rtdbSnapshot = await _apiClient.ref('Tips').get();
-      if (rtdbSnapshot.exists) {
-        final data = rtdbSnapshot.value;
-        List<Tip> tips = [];
-        if (data is List) {
-          tips = data
-              .where((e) => e != null)
-              .map((e) => Tip.fromJson(Map<String, dynamic>.from(e as Map)))
-              .toList();
-        } else if (data is Map) {
-          tips = data.values
-              .map((e) => Tip.fromJson(Map<String, dynamic>.from(e as Map)))
-              .toList();
-        }
-
-        final batch = _apiClient.firestore.batch();
-        final collection = _apiClient.collection('Tips');
-
-        for (var tip in tips) {
-          // Use company name as document ID to avoid duplicates
-          final docRef = collection
-              .doc(tip.company.replaceAll(RegExp(r'[./#$\[\]]'), '_'));
-          batch.set(docRef, {
-            'company': tip.company,
-            'bs': tip.bs,
-            'buyPrice': tip.buyPrice,
-            'sellRate': tip.sellRate,
-            'price': tip.price,
-            'stopLoss': tip.stopLoss,
-            'time': tip.time,
-            'updatedAt': FieldValue.serverTimestamp(),
-          });
-        }
-
-        await batch.commit();
-        print('Migration to Firestore completed successfully');
-      }
+      final docId = symbol.replaceAll(RegExp(r'[./#$\[\]]'), '_');
+      await _apiClient.collection('Tips').doc(docId).update({
+        'views': FieldValue.increment(1),
+      });
     } catch (e) {
-      print('Migration Error: $e');
-      rethrow;
+      print('Error incrementing views for $symbol: $e');
     }
   }
 
-  bool isMarketOpen() {
-    final now = DateTime.now();
-    // Indian Market hours: 9:15 AM to 3:30 PM (Mon-Fri)
-    // This is a simplified check, ideally should account for IST timezone if running elsewhere
-    if (now.weekday == DateTime.saturday || now.weekday == DateTime.sunday)
-      return false;
+  Future<void> updateTipTargetStatus(String symbol, bool isDone) async {
+    try {
+      final docId = symbol.replaceAll(RegExp(r'[./#$\[\]]'), '_');
+      final updateData = {
+        'targetDone': isDone,
+      };
 
-    final istNow = now.toUtc().add(const Duration(hours: 5, minutes: 30));
-    final marketOpen = DateTime(istNow.year, istNow.month, istNow.day, 9, 15);
-    final marketClose = DateTime(istNow.year, istNow.month, istNow.day, 15, 30);
-
-    return istNow.isAfter(marketOpen) && istNow.isBefore(marketClose);
+      await _apiClient.collection('Tips').doc(docId).update(updateData);
+    } catch (e) {
+      print('Error updating target status for $symbol: $e');
+      rethrow;
+    }
   }
 
   // --- Firestore IPO Management ---
