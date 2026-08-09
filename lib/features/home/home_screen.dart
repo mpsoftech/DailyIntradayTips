@@ -14,6 +14,7 @@ import '../notifications/notifications_screen.dart';
 import '../search/search_screen.dart';
 import '../tips/tips_screen.dart';
 import '../watchlist/watchlist_screen.dart';
+import '../rewards/reward_screen.dart';
 import '../profile/profile_provider.dart';
 import '../../core/models/user_model.dart';
 import '../../core/router/auth_state.dart';
@@ -68,28 +69,41 @@ class HomeScreen extends ConsumerWidget {
                                 builder: (context) => const TipsScreen()),
                           )),
                   const SizedBox(height: 12),
-                  if (homeState.tips.isNotEmpty) ...[
-                    Builder(
-                      builder: (context) {
-                        WidgetsBinding.instance.addPostFrameCallback((_) {
-                          ref
-                              .read(viewedTipsProvider.notifier)
-                              .markAsViewed(homeState.tips.first.company);
-                        });
-                        return _buildTopPickCard(
-                          homeState.tips.first,
-                          homeState.topPickQuote,
-                          isAdmin: isAdmin,
-                          onToggleTarget: (isDone) {
+                  if (homeState.tips.isNotEmpty)
+                    SizedBox(
+                      height: 230,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: homeState.tips.take(5).length,
+                        separatorBuilder: (context, index) =>
+                            const SizedBox(width: 16),
+                        itemBuilder: (context, index) {
+                          final tip = homeState.tips[index];
+                          final quote = homeState.quotes[tip.company];
+
+                          // Track view
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
                             ref
-                                .read(marketDataServiceProvider)
-                                .updateTipTargetStatus(
-                                    homeState.tips.first.company, isDone);
-                          },
-                        );
-                      },
+                                .read(viewedTipsProvider.notifier)
+                                .markAsViewed(tip.company);
+                          });
+
+                          return SizedBox(
+                            width: MediaQuery.of(context).size.width * 0.85,
+                            child: _buildTopPickCard(
+                              tip,
+                              quote,
+                              isAdmin: isAdmin,
+                              onToggleTarget: (isDone) {
+                                ref
+                                    .read(marketDataServiceProvider)
+                                    .updateTipTargetStatus(tip.company, isDone);
+                              },
+                            ),
+                          );
+                        },
+                      ),
                     ),
-                  ],
                   const SizedBox(height: 24),
                   _buildSectionHeader('My Watchlist',
                       icon: Icons.star_rounded,
@@ -98,15 +112,14 @@ class HomeScreen extends ConsumerWidget {
                   const SizedBox(height: 12),
                   _buildWatchlistGrid(context, ref),
                   const SizedBox(height: 24),
-
-                  const SizedBox(height: 100), // Space for bottom nav
+                  const SizedBox(height: 24),
                 ],
               ),
             ),
 
             // Notification FAB
             Positioned(
-              bottom: 100,
+              bottom: 24,
               right: 16,
               child: GestureDetector(
                 onTap: () => Navigator.push(
@@ -404,24 +417,14 @@ class HomeScreen extends ConsumerWidget {
         double.tryParse(tip.buyPrice.replaceAll('₹', '').trim()) ?? 0.0;
     final double current = quote?.currentPrice ?? 0.0;
     final bool isProfit = current >= entry;
-    final String roi = entry > 0 && current > 0
-        ? '${((current - entry) / entry * 100).toStringAsFixed(2)}%'
-        : '0.00%';
 
-    // Calculate progress towards first target
-    double progress = 0.0;
-    if (entry > 0 && tip.price.isNotEmpty) {
-      final double target =
-          double.tryParse(tip.price.first.replaceAll('₹', '').trim()) ?? 0.0;
-      if (target > 0) {
-        if (tip.bs.toLowerCase().contains('buy')) {
-          progress = ((current - entry) / (target - entry)).clamp(0.0, 1.0);
-        } else {
-          // For Sell tips
-          progress = ((entry - current) / (entry - target)).clamp(0.0, 1.0);
-        }
-      }
+    double roiValue = 0.0;
+    if (entry > 0 && current > 0) {
+      roiValue = ((current - entry) / entry) * 100;
+      if (roiValue < -21.0) roiValue = -21.0;
     }
+
+    final String roi = "${roiValue.toStringAsFixed(2)}%";
 
     return PriceUpdateEffect(
       value: current,
@@ -501,13 +504,16 @@ class HomeScreen extends ConsumerWidget {
                           fontWeight: FontWeight.bold)),
                 ),
                 const Spacer(),
-                // Sparkline with progress
+                // Real data Sparkline
                 SizedBox(
                   width: 80,
                   height: 40,
                   child: CustomPaint(
-                      painter:
-                          _SparklinePainter(isProfit, percentage: progress)),
+                    painter: _SparklinePainter(
+                      history: quote?.history ?? [],
+                      isProfit: isProfit,
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -522,7 +528,7 @@ class HomeScreen extends ConsumerWidget {
                   showCheck: tip.targetDone,
                 ),
                 _buildPickDetail('SL', tip.stopLoss ?? '₹${tip.sellRate}'),
-                _buildPickDetail('ROI', (isProfit ? '+' : '') + roi,
+                _buildPickDetail('ROI', roi,
                     valueColor: isProfit ? Colors.green : Colors.red),
               ],
             ),
@@ -612,7 +618,14 @@ class HomeScreen extends ConsumerWidget {
             badgeCount: unreadNiftyCount,
           ),
         ),
-        _buildGridItem('Rewards', Icons.card_giftcard, AppColors.neonGold),
+        GestureDetector(
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (context) => const RewardScreen()),
+          ),
+          child: _buildGridItem(
+              'Rewards', Icons.card_giftcard, AppColors.neonGold),
+        ),
         GestureDetector(
           onTap: () => Navigator.push(
             context,
@@ -688,23 +701,58 @@ class HomeScreen extends ConsumerWidget {
 }
 
 class _SparklinePainter extends CustomPainter {
+  final List<double> history;
   final bool isProfit;
-  final double percentage;
 
-  _SparklinePainter(this.isProfit, {this.percentage = 0.5});
+  _SparklinePainter({required this.history, this.isProfit = true});
 
   @override
   void paint(Canvas canvas, Size size) {
-    final trackPaint = Paint()
-      ..color = (isProfit ? Colors.green : Colors.red).withValues(alpha: 0.1)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
+    if (history.isEmpty || history.length < 2) {
+      _paintFallback(canvas, size);
+      return;
+    }
 
-    final progressPaint = Paint()
+    final paint = Paint()
       ..color = isProfit ? Colors.green : Colors.red
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5
-      ..strokeCap = StrokeCap.round;
+      ..strokeWidth = 1.5;
+
+    final path = Path();
+
+    double min = history.first;
+    double max = history.first;
+    for (var p in history) {
+      if (p < min) min = p;
+      if (p > max) max = p;
+    }
+
+    final double range = max - min;
+    final double stepX = size.width / (history.length - 1);
+
+    for (int i = 0; i < history.length; i++) {
+      final double x = i * stepX;
+      final double y = range == 0
+          ? size.height / 2
+          : size.height - ((history[i] - min) / range * size.height);
+
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+
+    canvas.drawPath(path, paint);
+  }
+
+  void _paintFallback(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = isProfit
+          ? Colors.green.withValues(alpha: 0.3)
+          : Colors.red.withValues(alpha: 0.3)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
 
     final path = Path();
     if (isProfit) {
@@ -722,39 +770,10 @@ class _SparklinePainter extends CustomPainter {
       path.lineTo(size.width * 0.8, size.height * 0.5);
       path.lineTo(size.width, size.height * 0.8);
     }
-
-    // Draw full track
-    canvas.drawPath(path, trackPaint);
-
-    // Draw progress sub-path
-    final metrics = path.computeMetrics();
-    for (final metric in metrics) {
-      final extractPath = metric.extractPath(0, metric.length * percentage);
-      canvas.drawPath(extractPath, progressPaint);
-
-      // Add a gradient fill under the progress
-      final fillPath = Path()
-        ..addPath(extractPath, Offset.zero)
-        ..lineTo(size.width * percentage, size.height)
-        ..lineTo(0, size.height)
-        ..close();
-
-      final fillPaint = Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            (isProfit ? Colors.green : Colors.red).withValues(alpha: 0.2),
-            Colors.transparent
-          ],
-        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height))
-        ..style = PaintingStyle.fill;
-
-      canvas.drawPath(fillPath, fillPaint);
-    }
+    canvas.drawPath(path, paint);
   }
 
   @override
   bool shouldRepaint(covariant _SparklinePainter oldDelegate) =>
-      oldDelegate.isProfit != isProfit || oldDelegate.percentage != percentage;
+      oldDelegate.isProfit != isProfit || oldDelegate.history != history;
 }

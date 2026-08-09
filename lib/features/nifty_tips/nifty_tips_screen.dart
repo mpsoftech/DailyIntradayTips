@@ -459,7 +459,7 @@ class _TipsScreenState extends ConsumerState<NiftyTipsScreen> {
     if (_editingItemId != null) {
       try {
         final id = _editingItemId!;
-        final collection = ApiClient.instance.collection('SpecialTipsReview');
+        final collection = ApiClient.instance.collection('NiftyTips');
         final doc = await collection.doc(id).get();
         if (doc.exists) {
           final data = Map<String, dynamic>.from(doc.data() as Map);
@@ -483,7 +483,7 @@ class _TipsScreenState extends ConsumerState<NiftyTipsScreen> {
       return;
     }
 
-    final id = ApiClient.instance.collection('SpecialTipsReview').doc().id;
+    final id = ApiClient.instance.collection('NiftyTips').doc().id;
     final item = {
       'id': id,
       'message': msg,
@@ -525,7 +525,7 @@ class _TipsScreenState extends ConsumerState<NiftyTipsScreen> {
         final uploadTask = await storageRef.putData(await xFile.readAsBytes());
         final downloadUrl = await uploadTask.ref.getDownloadURL();
 
-        final id = ApiClient.instance.collection('SpecialTipsReview').doc().id;
+        final id = ApiClient.instance.collection('NiftyTips').doc().id;
         final item = {
           'id': id,
           'message': message,

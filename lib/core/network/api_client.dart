@@ -92,7 +92,7 @@ class ApiClient {
 
   // Special Tips Review
   Stream<List<Map<String, dynamic>>> getSpecialTipsReviewStream() {
-    return collection('SpecialTipsReview')
+    return collection('NiftyTips')
         .orderBy('date', descending: true)
         .snapshots()
         .map((snapshot) => snapshot.docs
@@ -102,17 +102,17 @@ class ApiClient {
 
   Future<void> saveSpecialTipsReviewItem(Map<String, dynamic> item) async {
     final id = item['id'];
-    await collection('SpecialTipsReview').doc(id).set(item);
+    await collection('NiftyTips').doc(id).set(item);
   }
 
   Future<void> deleteSpecialTipsReviewItem(String id, String? imageUrl) async {
-    await collection('SpecialTipsReview').doc(id).delete();
+    await collection('NiftyTips').doc(id).delete();
     if (imageUrl != null && imageUrl.isNotEmpty) {
       try {
         await FirebaseStorage.instance.refFromURL(imageUrl).delete();
-        print('Deleted SpecialTipsReview image from storage: $imageUrl');
+        print('Deleted NiftyTips image from storage: $imageUrl');
       } catch (e) {
-        print('Error deleting SpecialTipsReview image from storage: $e');
+        print('Error deleting NiftyTips image from storage: $e');
       }
     }
   }
@@ -137,6 +137,20 @@ class ApiClient {
 
   Future<void> deleteUser(String uid) async {
     await collection('Users').doc(uid).delete();
+  }
+
+  Future<void> updateUserCoins(String uid, int coinsChange,
+      {bool updateSpin = false, bool updateDaily = false}) async {
+    final Map<String, dynamic> updates = {
+      'coins': FieldValue.increment(coinsChange),
+    };
+    if (updateSpin) {
+      updates['lastSpinAt'] = FieldValue.serverTimestamp();
+    }
+    if (updateDaily) {
+      updates['lastDailyRewardAt'] = FieldValue.serverTimestamp();
+    }
+    await collection('Users').doc(uid).update(updates);
   }
 
   // News (AppNews and GlobalNews)

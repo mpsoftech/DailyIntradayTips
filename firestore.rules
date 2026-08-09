@@ -37,7 +37,7 @@ service cloud.firestore {
         allow write: if isAdmin(root);
       }
 
-      match /SpecialTipsReview/{itemId} {
+      match /NifyTips/{itemId} {
         allow read: if true;
         allow write: if isAdmin(root);
       }

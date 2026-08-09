@@ -11,6 +11,8 @@ class UserModel {
   final int picksFollowed;
   final DateTime? expiryDate;
   final DateTime? lastActive;
+  final DateTime? lastSpinAt;
+  final DateTime? lastDailyRewardAt;
 
   UserModel({
     required this.uid,
@@ -23,6 +25,8 @@ class UserModel {
     required this.picksFollowed,
     this.expiryDate,
     this.lastActive,
+    this.lastSpinAt,
+    this.lastDailyRewardAt,
   });
 
   bool get isPremium =>
@@ -40,6 +44,8 @@ class UserModel {
       picksFollowed: json['picksFollowed'] ?? 0,
       expiryDate: (json['expiryDate'] as Timestamp?)?.toDate(),
       lastActive: (json['lastActive'] as Timestamp?)?.toDate(),
+      lastSpinAt: (json['lastSpinAt'] as Timestamp?)?.toDate(),
+      lastDailyRewardAt: (json['lastDailyRewardAt'] as Timestamp?)?.toDate(),
     );
   }
 
@@ -55,6 +61,10 @@ class UserModel {
       'picksFollowed': picksFollowed,
       'expiryDate': expiryDate != null ? Timestamp.fromDate(expiryDate!) : null,
       'lastActive': lastActive != null ? Timestamp.fromDate(lastActive!) : null,
+      'lastSpinAt': lastSpinAt != null ? Timestamp.fromDate(lastSpinAt!) : null,
+      'lastDailyRewardAt': lastDailyRewardAt != null
+          ? Timestamp.fromDate(lastDailyRewardAt!)
+          : null,
     };
   }
 }

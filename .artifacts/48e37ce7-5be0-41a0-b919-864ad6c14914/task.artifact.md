@@ -1,0 +1,8 @@
+- [x] Update `HomeShell` to use standard `BottomNavigationBar`
+- [x] Implement unread tips badge on the new nav bar
+- [x] Revert bottom padding in `HomeScreen`
+- [x] Revert bottom padding in `TipsScreen`
+- [x] Revert bottom padding in `TrustBoxScreen`
+- [x] Revert bottom padding in `MembershipScreen`
+- [x] Revert bottom padding in `ProfileScreen`
+- [x] Verify functionality

@@ -29,104 +29,58 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.bgDark,
-      body: Stack(
-        children: [
-          IndexedStack(index: _index, children: _screens),
-
-          // Custom Bottom Navigation Bar
-          Positioned(
-            left: 16,
-            right: 16,
-            bottom: 24,
-            child: Container(
-              height: 72,
-              decoration: BoxDecoration(
-                color: const Color(0xFF161B22).withOpacity(0.95),
-                borderRadius: BorderRadius.circular(36),
-                border: Border.all(color: Colors.white.withOpacity(0.1)),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withOpacity(0.4),
-                    blurRadius: 20,
-                    offset: const Offset(0, 10),
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  _buildNavItem(0, Icons.home_filled),
-                  _buildNavItem(1, Icons.lightbulb_outline_rounded),
-                  _buildNavItem(2, Icons.shield_outlined),
-                  _buildNavItem(3, Icons.workspace_premium_outlined),
-                  _buildNavItem(4, Icons.person_pin),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildNavItem(int index, IconData icon) {
-    final isSelected = _index == index;
     final unreadTips = ref.watch(unreadTipsCountProvider);
 
-    return GestureDetector(
-      onTap: () {
-        if (index == 1) {
-          ref.read(unreadTipsCountProvider.notifier).reset();
-        }
-        setState(() => _index = index);
-      },
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: isSelected
-                ? BoxDecoration(
-                    color: Colors.white.withOpacity(0.05),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white.withOpacity(0.1)),
-                  )
-                : null,
-            child: Icon(
-              icon,
-              color:
-                  isSelected ? AppColors.neonPurple : AppColors.textSecondary,
-              size: 26,
+    return Scaffold(
+      backgroundColor: AppColors.bgDark,
+      body: IndexedStack(index: _index, children: _screens),
+      bottomNavigationBar: Theme(
+        data: ThemeData(
+          splashColor: Colors.transparent,
+          highlightColor: Colors.transparent,
+        ),
+        child: BottomNavigationBar(
+          currentIndex: _index,
+          onTap: (index) {
+            if (index == 1) {
+              ref.read(unreadTipsCountProvider.notifier).reset();
+            }
+            setState(() => _index = index);
+          },
+          backgroundColor: AppColors.bgDarkCard,
+          type: BottomNavigationBarType.fixed,
+          selectedItemColor: AppColors.neonPurple,
+          unselectedItemColor: AppColors.textSecondary,
+          selectedFontSize: 12,
+          unselectedFontSize: 12,
+          elevation: 8,
+          items: [
+            const BottomNavigationBarItem(
+              icon: Icon(Icons.home_filled),
+              label: 'Home',
             ),
-          ),
-          if (index == 1 && unreadTips > 0)
-            Positioned(
-              top: 4,
-              right: 4,
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: const BoxDecoration(
-                  color: AppColors.red,
-                  shape: BoxShape.circle,
-                ),
-                constraints: const BoxConstraints(
-                  minWidth: 16,
-                  minHeight: 16,
-                ),
-                child: Text(
-                  '$unreadTips',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 10,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
+            BottomNavigationBarItem(
+              icon: Badge(
+                label: Text('$unreadTips'),
+                isLabelVisible: unreadTips > 0,
+                child: const Icon(Icons.lightbulb_outline_rounded),
               ),
+              label: 'Tips',
             ),
-        ],
+            const BottomNavigationBarItem(
+              icon: Icon(Icons.shield_outlined),
+              label: 'Trust Box',
+            ),
+            const BottomNavigationBarItem(
+              icon: Icon(Icons.workspace_premium_outlined),
+              label: 'Premium',
+            ),
+            const BottomNavigationBarItem(
+              icon: Icon(Icons.person_pin),
+              label: 'Profile',
+            ),
+          ],
+        ),
       ),
     );
   }

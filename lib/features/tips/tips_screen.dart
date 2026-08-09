@@ -14,6 +14,8 @@ import '../membership/membership_dialog.dart';
 import '../profile/profile_provider.dart';
 import '../../core/providers/view_tracker_provider.dart';
 import '../../core/providers/notification_providers.dart';
+import '../search/search_provider.dart';
+import '../../core/models/stock_item.dart';
 
 class TipsScreen extends ConsumerStatefulWidget {
   const TipsScreen({super.key});
@@ -59,14 +61,10 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
     return Scaffold(
       backgroundColor: AppColors.bgDark,
       floatingActionButton: authState.isAdmin
-          ? Padding(
-              padding: const EdgeInsets.only(
-                  bottom: 90), // Offset from custom nav bar
-              child: FloatingActionButton(
-                onPressed: () => _showAddTipDialog(context),
-                backgroundColor: AppColors.neonPurple,
-                child: const Icon(Icons.add, color: Colors.white),
-              ),
+          ? FloatingActionButton(
+              onPressed: () => _showAddTipDialog(context),
+              backgroundColor: AppColors.neonPurple,
+              child: const Icon(Icons.add, color: Colors.white),
             )
           : null,
       body: SafeArea(
@@ -163,7 +161,7 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
                         )
                       : ListView.separated(
                           key: const PageStorageKey('tips_list_view'),
-                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 120),
+                          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
                           itemCount: isPremium ? tips.length : tips.length + 2,
                           separatorBuilder: (context, index) =>
                               const SizedBox(height: 24),
@@ -236,11 +234,113 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _buildDialogField(
-                    controller: companyController,
-                    label: 'Company Symbol',
-                    hint: 'e.g. RELIANCE',
-                    enabled: existingTip == null,
+                  // Company Symbol with Autocomplete
+                  Autocomplete<StockItem>(
+                    initialValue:
+                        TextEditingValue(text: companyController.text),
+                    optionsBuilder: (TextEditingValue textEditingValue) {
+                      if (textEditingValue.text.isEmpty) {
+                        return const Iterable<StockItem>.empty();
+                      }
+                      final stocks = ref.read(searchProvider).allStocks;
+                      return stocks.where((StockItem option) {
+                        return option.symbol.toLowerCase().contains(
+                                textEditingValue.text.toLowerCase()) ||
+                            option.name
+                                .toLowerCase()
+                                .contains(textEditingValue.text.toLowerCase());
+                      }).take(10);
+                    },
+                    displayStringForOption: (StockItem option) => option.symbol,
+                    onSelected: (StockItem selection) {
+                      companyController.text = selection.symbol;
+                    },
+                    fieldViewBuilder:
+                        (context, controller, focusNode, onFieldSubmitted) {
+                      // Sync external controller with autocomplete controller
+                      if (companyController.text != controller.text &&
+                          controller.text.isEmpty) {
+                        controller.text = companyController.text;
+                      }
+                      controller.addListener(() {
+                        companyController.text = controller.text;
+                      });
+
+                      return TextField(
+                        controller: controller,
+                        focusNode: focusNode,
+                        enabled: existingTip == null,
+                        style:
+                            const TextStyle(color: Colors.white, fontSize: 14),
+                        decoration: InputDecoration(
+                          labelText: 'Company Symbol',
+                          hintText: 'e.g. RELIANCE',
+                          labelStyle: const TextStyle(
+                              color: AppColors.textSecondary, fontSize: 13),
+                          hintStyle: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.2),
+                              fontSize: 13),
+                          filled: true,
+                          fillColor: Colors.white.withValues(alpha: 0.05),
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 12),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(
+                                color: Colors.white.withValues(alpha: 0.1)),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: const BorderSide(
+                                color: AppColors.neonPurple, width: 1.5),
+                          ),
+                          disabledBorder: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                            borderSide: BorderSide(
+                                color: Colors.white.withValues(alpha: 0.05)),
+                          ),
+                        ),
+                      );
+                    },
+                    optionsViewBuilder: (context, onSelected, options) {
+                      return Align(
+                        alignment: Alignment.topLeft,
+                        child: Material(
+                          elevation: 4.0,
+                          color: AppColors.bgDarkCard,
+                          borderRadius: BorderRadius.circular(12),
+                          child: Container(
+                            width: MediaQuery.of(context).size.width * 0.75,
+                            constraints: const BoxConstraints(maxHeight: 200),
+                            decoration: BoxDecoration(
+                              border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.1)),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: ListView.builder(
+                              padding: EdgeInsets.zero,
+                              shrinkWrap: true,
+                              itemCount: options.length,
+                              itemBuilder: (BuildContext context, int index) {
+                                final StockItem option =
+                                    options.elementAt(index);
+                                return ListTile(
+                                  title: Text(option.symbol,
+                                      style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.bold)),
+                                  subtitle: Text(option.name,
+                                      style: const TextStyle(
+                                          color: AppColors.textSecondary,
+                                          fontSize: 12)),
+                                  onTap: () => onSelected(option),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
                   const SizedBox(height: 16),
 
@@ -517,9 +617,14 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
         double.tryParse(tip.buyPrice.replaceAll('₹', '').trim()) ?? 0.0;
     final double current = quote?.currentPrice ?? 0.0;
     final bool isProfit = current >= entry;
-    final String roi = entry > 0 && current > 0
-        ? '${((current - entry) / entry * 100).toStringAsFixed(2)}%'
-        : '0.00%';
+
+    double roiValue = 0.0;
+    if (entry > 0 && current > 0) {
+      roiValue = ((current - entry) / entry) * 100;
+      if (roiValue < -21.0) roiValue = -21.0;
+    }
+
+    final String roi = "${roiValue.toStringAsFixed(2)}%";
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -610,9 +715,13 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
               const Spacer(),
               SizedBox(
                 width: 80,
-                height: 20,
-                child:
-                    CustomPaint(painter: _SparklinePainter(isProfit: isProfit)),
+                height: 24,
+                child: CustomPaint(
+                  painter: _SparklinePainter(
+                    history: quote?.history ?? [],
+                    isProfit: isProfit,
+                  ),
+                ),
               ),
             ],
           ),
@@ -750,15 +859,59 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
 }
 
 class _SparklinePainter extends CustomPainter {
+  final List<double> history;
   final bool isProfit;
-  _SparklinePainter({this.isProfit = true});
+
+  _SparklinePainter({required this.history, this.isProfit = true});
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (history.isEmpty || history.length < 2) {
+      _paintFallback(canvas, size);
+      return;
+    }
+
     final paint = Paint()
       ..color = isProfit ? Colors.green : Colors.red
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
+      ..strokeWidth = 1.5;
+
+    final path = Path();
+
+    double min = history.first;
+    double max = history.first;
+    for (var p in history) {
+      if (p < min) min = p;
+      if (p > max) max = p;
+    }
+
+    final double range = max - min;
+    final double stepX = size.width / (history.length - 1);
+
+    for (int i = 0; i < history.length; i++) {
+      final double x = i * stepX;
+      // Flip Y since 0 is top
+      final double y = range == 0
+          ? size.height / 2
+          : size.height - ((history[i] - min) / range * size.height);
+
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+
+    canvas.drawPath(path, paint);
+  }
+
+  void _paintFallback(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = isProfit
+          ? Colors.green.withValues(alpha: 0.3)
+          : Colors.red.withValues(alpha: 0.3)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
 
     final path = Path();
     if (isProfit) {
@@ -776,10 +929,9 @@ class _SparklinePainter extends CustomPainter {
       path.lineTo(size.width * 0.8, size.height * 0.5);
       path.lineTo(size.width, size.height * 0.8);
     }
-
     canvas.drawPath(path, paint);
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
 }

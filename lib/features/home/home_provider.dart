@@ -142,8 +142,8 @@ class HomeNotifier extends StateNotifier<HomeState> {
   Future<void> _updateAllVisibleQuotes() async {
     final updatedQuotes = Map<String, Quote>.from(state.quotes);
 
-    // Fetch quotes for top 5 tips
-    final symbolsToFetch = state.tips.take(5).map((e) => e.company).toList();
+    // Fetch quotes for all tips
+    final symbolsToFetch = state.tips.map((e) => e.company).toList();
 
     for (final symbol in symbolsToFetch) {
       final quote = await _service.fetchQuote(symbol);

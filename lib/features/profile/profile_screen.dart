@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/config/env_config.dart';
+import '../../core/providers/app_info_provider.dart';
 import '../../core/router/auth_state.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/models/user_model.dart';
@@ -74,20 +75,28 @@ class ProfileScreen extends ConsumerWidget {
                     const SizedBox(height: 16),
 
                     // Version Info
-                    const Text(
-                      'StockPro v1.8.7',
-                      style:
-                          TextStyle(color: AppColors.textMuted, fontSize: 12),
-                    ),
+                    ref.watch(packageInfoProvider).when(
+                          data: (info) => Text(
+                            'StockPro v${info.version}',
+                            style: const TextStyle(
+                                color: AppColors.textMuted, fontSize: 12),
+                          ),
+                          loading: () => const SizedBox.shrink(),
+                          error: (_, __) => const Text(
+                            'StockPro v1.8.8',
+                            style: TextStyle(
+                                color: AppColors.textMuted, fontSize: 12),
+                          ),
+                        ),
 
-                    const SizedBox(height: 100), // Space for bottom nav
+                    const SizedBox(height: 24),
                   ],
                 ),
               ),
 
               // Notification FAB
               Positioned(
-                bottom: 100,
+                bottom: 24,
                 right: 20,
                 child: Container(
                   padding: const EdgeInsets.all(12),

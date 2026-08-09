@@ -1,20 +1,22 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../core/config/env_config.dart';
+import '../../core/providers/app_info_provider.dart';
 import '../../core/theme/app_colors.dart';
 
 /// Updated LoginScreen to match the provided UI design.
-class LoginScreen extends StatefulWidget {
+class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
   @override
-  State<LoginScreen> createState() => _LoginScreenState();
+  ConsumerState<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen> {
+class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
   bool _agreed = false;
@@ -159,14 +161,10 @@ class _LoginScreenState extends State<LoginScreen> {
                     children: [
                       Container(
                         padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.05),
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.insights_rounded,
-                          color: AppColors.neonGold,
-                          size: 40,
+                        child: const Image(
+                          image: AssetImage('assets/images/ic_round_logo.png'),
+                          width: 50,
+                          height: 50,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -404,14 +402,24 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 40),
 
                   // Version Info
-                  const Center(
-                    child: Text(
-                      'Version: 1.8.7(143)',
-                      style: TextStyle(
-                        color: AppColors.textMuted,
-                        fontSize: 12,
-                      ),
-                    ),
+                  Center(
+                    child: ref.watch(packageInfoProvider).when(
+                          data: (info) => Text(
+                            'Version: ${info.version}(${info.buildNumber})',
+                            style: const TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 12,
+                            ),
+                          ),
+                          loading: () => const SizedBox.shrink(),
+                          error: (_, __) => const Text(
+                            'Version: 1.8.8',
+                            style: TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
                   ),
                   const SizedBox(height: 20),
                 ],

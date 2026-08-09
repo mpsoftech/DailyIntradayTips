@@ -51,6 +51,7 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       if (user != null) {
         // 3. Save/Update User in Firestore
         final userDoc = ApiClient.instance.collection('Users').doc(user.uid);
+        final isAdmin = EnvConfig.adminNumbers.contains(widget.phoneNumber);
 
         final docSnapshot = await userDoc.get();
 
@@ -61,22 +62,27 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
             'name': widget.name,
             'phone': widget.phoneNumber,
             'createdAt': FieldValue.serverTimestamp(),
-            'status': 'user', // Default status
-            'plan': 'free',
+            'status': isAdmin ? 'admin' : 'user',
+            'plan': isAdmin ? 'premium' : 'free',
             'coins': 0,
-            'accuracy': '95%', // Default as seen in design
+            'accuracy': '95%',
             'picksFollowed': 0,
           });
         } else {
-          // Returning user - Update last login
-          await userDoc.update({
+          // Returning user - Update last login and ensure admin status if applicable
+          final Map<String, dynamic> updates = {
             'lastLogin': FieldValue.serverTimestamp(),
-          });
+          };
+
+          if (isAdmin) {
+            updates['status'] = 'admin';
+            updates['plan'] = 'premium';
+          }
+
+          await userDoc.update(updates);
         }
 
         // 4. Update local app state
-        // Check if phone number is in the admin list
-        final isAdmin = EnvConfig.adminNumbers.contains(widget.phoneNumber);
         await ref.read(authControllerProvider.notifier).login(isAdmin: isAdmin);
 
         if (!mounted) return;
@@ -157,19 +163,15 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
                   Center(
                     child: Container(
                       padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withOpacity(0.05),
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.insights_rounded,
-                        color: AppColors.neonGold,
-                        size: 50,
+                      child: const Image(
+                        image: AssetImage('assets/images/ic_round_logo.png'),
+                        width: 60,
+                        height: 60,
                       ),
                     ),
                   ),
 
-                  const SizedBox(height: 48),
+                  const SizedBox(height: 40),
 
                   // Title & Subtitle
                   const Text(

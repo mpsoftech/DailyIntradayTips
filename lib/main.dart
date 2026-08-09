@@ -6,6 +6,7 @@ import 'firebase_options.dart';
 import 'app.dart';
 import 'core/services/background_service.dart';
 import 'core/services/notification_service.dart';
+import 'core/services/update_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -32,6 +33,9 @@ Future<void> main() async {
   print("Initializing BackgroundService...");
   await BackgroundService.init();
   await BackgroundService.scheduleIpoUpdate();
+
+  // Check for app updates
+  UpdateService.instance.checkForUpdate();
 
   runApp(const ProviderScope(child: DitApp()));
 }

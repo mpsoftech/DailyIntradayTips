@@ -195,14 +195,10 @@ class _TrustBoxScreenState extends ConsumerState<TrustBoxScreen> {
     return Scaffold(
       backgroundColor: AppColors.bgDark,
       floatingActionButton: authState.isAdmin
-          ? Padding(
-              padding: const EdgeInsets.only(bottom: 90),
-              child: FloatingActionButton(
-                onPressed: () => _showUploadDialog(context),
-                backgroundColor: AppColors.neonPurple,
-                child:
-                    const Icon(Icons.add_photo_alternate, color: Colors.white),
-              ),
+          ? FloatingActionButton(
+              onPressed: () => _showUploadDialog(context),
+              backgroundColor: AppColors.neonPurple,
+              child: const Icon(Icons.add_photo_alternate, color: Colors.white),
             )
           : null,
       body: SafeArea(
@@ -370,7 +366,7 @@ class _TrustBoxScreenState extends ConsumerState<TrustBoxScreen> {
 
   Widget _buildGrid(List<TrustBoxItem> items) {
     return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 120),
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
         mainAxisSpacing: 16,
@@ -400,13 +396,16 @@ class _TrustBoxScreenState extends ConsumerState<TrustBoxScreen> {
             children: [
               Expanded(
                 child: item.type == 'image' && item.imgUrl != null
-                    ? Image.network(
-                        item.imgUrl!,
-                        width: double.infinity,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => const Center(
-                            child:
-                                Icon(Icons.broken_image, color: Colors.grey)),
+                    ? GestureDetector(
+                        onTap: () => _viewImage(item.imgUrl!),
+                        child: Image.network(
+                          item.imgUrl!,
+                          width: double.infinity,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => const Center(
+                              child:
+                                  Icon(Icons.broken_image, color: Colors.grey)),
+                        ),
                       )
                     : const Center(
                         child: Icon(Icons.text_snippet,
@@ -461,6 +460,33 @@ class _TrustBoxScreenState extends ConsumerState<TrustBoxScreen> {
               ),
             ),
         ],
+      ),
+    );
+  }
+
+  void _viewImage(String url) {
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: EdgeInsets.zero,
+        child: Stack(
+          children: [
+            InteractiveViewer(
+              child: Center(
+                child: Image.network(url),
+              ),
+            ),
+            Positioned(
+              top: 40,
+              right: 20,
+              child: IconButton(
+                icon: const Icon(Icons.close, color: Colors.white, size: 30),
+                onPressed: () => Navigator.pop(context),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

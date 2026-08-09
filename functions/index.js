@@ -66,7 +66,7 @@ exports.ontrustboxcreated = onDocumentCreated("{root}/Data/TrustBox/{id}",
 
 // 3. Notify on Special Tips Review
 exports.onspecialtipsreviewcreated = onDocumentCreated(
-    "{root}/Data/SpecialTipsReview/{id}",
+    "{root}/Data/NiftyTips/{id}",
     async (event) => {
       const data = event.data.data();
 

@@ -83,7 +83,7 @@ class _MembershipScreenState extends ConsumerState<MembershipScreen> {
                     ],
 
                     _buildBenefitsBar(),
-                    const SizedBox(height: 100), // Space for bottom nav
+                    const SizedBox(height: 24),
                   ],
                 ),
               ),

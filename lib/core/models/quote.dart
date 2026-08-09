@@ -10,6 +10,7 @@ class Quote {
   final String symbol;
   final double volume;
   final String fiftyTwoWeekRange;
+  final List<double> history;
 
   Quote({
     required this.currentPrice,
@@ -23,6 +24,7 @@ class Quote {
     required this.symbol,
     this.volume = 0.0,
     this.fiftyTwoWeekRange = '',
+    this.history = const [],
   });
 
   factory Quote.empty(String symbol) {
@@ -38,17 +40,25 @@ class Quote {
       symbol: symbol,
       volume: 0.0,
       fiftyTwoWeekRange: '',
+      history: const [],
     );
   }
 
   factory Quote.fromYahooJson(Map<String, dynamic> json, String symbol) {
     final result = json['chart']['result'][0];
     final meta = result['meta'];
+    final indicators = result['indicators']['quote'][0];
+    final List<dynamic> closeList = indicators['close'] ?? [];
 
     final price = (meta['regularMarketPrice'] as num?)?.toDouble() ?? 0.0;
     final prevClose = (meta['previousClose'] as num?)?.toDouble() ?? 0.0;
     final change = price - prevClose;
     final changePercent = prevClose != 0.0 ? (change / prevClose) * 100 : 0.0;
+
+    final history = closeList
+        .where((e) => e != null)
+        .map((e) => (e as num).toDouble())
+        .toList();
 
     return Quote(
       currentPrice: price,
@@ -62,6 +72,7 @@ class Quote {
       symbol: symbol,
       volume: (meta['regularMarketVolume'] as num?)?.toDouble() ?? 0.0,
       fiftyTwoWeekRange: meta['fiftyTwoWeekRange']?.toString() ?? '',
+      history: history,
     );
   }
 
@@ -78,6 +89,7 @@ class Quote {
       'symbol': symbol,
       'volume': volume,
       'fiftyTwoWeekRange': fiftyTwoWeekRange,
+      'history': history,
     };
   }
 
@@ -94,6 +106,10 @@ class Quote {
       symbol: json['symbol'] as String,
       volume: (json['volume'] as num?)?.toDouble() ?? 0.0,
       fiftyTwoWeekRange: json['fiftyTwoWeekRange'] as String? ?? '',
+      history: (json['history'] as List<dynamic>?)
+              ?.map((e) => (e as num).toDouble())
+              .toList() ??
+          const [],
     );
   }
 }
