@@ -125,7 +125,7 @@ class MembershipDialog extends ConsumerWidget {
               ref,
               title: 'PLATINUM',
               subtitle: '3 Months Full Access',
-              price: '₹1499',
+              price: '₹2100',
               coinPrice: 2500,
               months: 3,
               badge: 'Best Value',

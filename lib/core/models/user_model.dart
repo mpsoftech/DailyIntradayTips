@@ -13,6 +13,7 @@ class UserModel {
   final DateTime? lastActive;
   final DateTime? lastSpinAt;
   final DateTime? lastDailyRewardAt;
+  final DateTime? createdAt;
 
   UserModel({
     required this.uid,
@@ -27,6 +28,7 @@ class UserModel {
     this.lastActive,
     this.lastSpinAt,
     this.lastDailyRewardAt,
+    this.createdAt,
   });
 
   bool get isPremium =>
@@ -46,6 +48,7 @@ class UserModel {
       lastActive: (json['lastActive'] as Timestamp?)?.toDate(),
       lastSpinAt: (json['lastSpinAt'] as Timestamp?)?.toDate(),
       lastDailyRewardAt: (json['lastDailyRewardAt'] as Timestamp?)?.toDate(),
+      createdAt: (json['createdAt'] as Timestamp?)?.toDate(),
     );
   }
 
@@ -65,6 +68,7 @@ class UserModel {
       'lastDailyRewardAt': lastDailyRewardAt != null
           ? Timestamp.fromDate(lastDailyRewardAt!)
           : null,
+      'createdAt': createdAt != null ? Timestamp.fromDate(createdAt!) : null,
     };
   }
 }

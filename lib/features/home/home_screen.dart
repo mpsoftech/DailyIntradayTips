@@ -1,6 +1,7 @@
 import 'package:dit_flutter/features/nifty_tips/nifty_tips_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/services/app_review_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/widgets/banner_ad_widget.dart';
 import '../home/home_provider.dart';
@@ -30,6 +31,13 @@ class HomeScreen extends ConsumerWidget {
     final authState = ref.watch(authControllerProvider);
     final isAdmin = authState.isAdmin;
     final userAsync = ref.watch(userProvider);
+
+    // Check for App Review
+    userAsync.whenData((user) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        AppReviewService.instance.checkAndRequestReview(user);
+      });
+    });
 
     return Scaffold(
       backgroundColor: AppColors.bgDark,
@@ -524,7 +532,7 @@ class HomeScreen extends ConsumerWidget {
                 _buildPickDetail('Entry', '₹${tip.buyPrice}'),
                 _buildPickDetail(
                   'Target',
-                  tip.price.isNotEmpty ? '₹${tip.price.first}' : '-',
+                  tip.price.isNotEmpty ? '₹${tip.price}' : '-',
                   showCheck: tip.targetDone,
                 ),
                 _buildPickDetail('SL', tip.stopLoss ?? '₹${tip.sellRate}'),

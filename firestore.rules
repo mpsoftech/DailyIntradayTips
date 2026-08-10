@@ -3,15 +3,14 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     // Function to check if the user is an administrator
-    // Status is stored in the user profile document
     function isAdmin(root) {
       return request.auth != null &&
-             get(/databases/$(database)/documents/$(root)/Data/Users/$(request.auth.uid)).data.status in ['admin', 'premium'];
+             get(/databases/$(database)/documents/$(root)/Data/Users/$(request.auth.uid)).data.status == 'admin';
     }
 
     match /{root}/Data {
 
-      // Broadcast and Informational collections: Publicly readable, Admin writable
+      // Publicly readable, Admin writable
       match /Tips/{tipId} {
         allow read: if true;
         allow write: if isAdmin(root);
@@ -37,7 +36,7 @@ service cloud.firestore {
         allow write: if isAdmin(root);
       }
 
-      match /NifyTips/{itemId} {
+      match /NiftyTips/{itemId} {
         allow read: if true;
         allow write: if isAdmin(root);
       }
@@ -46,6 +45,18 @@ service cloud.firestore {
       match /Users/{userId} {
         allow read: if request.auth != null && (request.auth.uid == userId || isAdmin(root));
         allow write: if request.auth != null && (request.auth.uid == userId || isAdmin(root));
+      }
+
+      // Membership Requests: Users can see/create their own, Admins see all
+      match /MembershipRequests/{requestId} {
+        allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
+        allow read: if request.auth != null && (resource.data.uid == request.auth.uid || isAdmin(root));
+        allow update, delete: if isAdmin(root);
+      }
+
+      // Admin Stats: Admin only
+      match /AdminStats/{docId} {
+        allow read, write: if isAdmin(root);
       }
 
       // Default deny for any other collections under Data

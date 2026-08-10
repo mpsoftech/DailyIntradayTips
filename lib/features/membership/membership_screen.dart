@@ -304,9 +304,9 @@ class _MembershipScreenState extends ConsumerState<MembershipScreen> {
         Expanded(
           child: _buildPlanCard(
             title: 'PLATINUM',
-            price: '₹1499',
+            price: '₹2100',
             period: '/ 3 Months',
-            subtext: '(₹499 / Month)',
+            subtext: '(₹700 / Month)',
             features: ['Options Trading', 'Priority Support', 'Swing Picks'],
             themeColor: AppColors.neonPurple,
             buttonText: 'Get\nPlatinum',

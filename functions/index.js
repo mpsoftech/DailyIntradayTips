@@ -13,7 +13,7 @@ exports.ontipcreated = onDocumentCreated("{root}/Data/Tips/{tipId}",
 
       const payload = {
         notification: {
-          title: "F&O Tip! 📈",
+          title: "Equity Tip! 📈",
           body: `${data.company}: ${data.bs} @ ${data.buyPrice}`,
         },
         android: {
@@ -73,8 +73,8 @@ exports.onspecialtipsreviewcreated = onDocumentCreated(
       const payload = {
         notification: {
           title: data.type === "image" ?
-                 "Special Tips Review 📸" :
-                 "Special Tips Update 🔔",
+                 "Nifty Tips Review 📸" :
+                 "Nifty Tips Update 🔔",
           body: data.message || "New performance screenshots shared!",
         },
         android: {
@@ -157,5 +157,46 @@ exports.onmembershiprequestcreated = onDocumentCreated(
       // Also send to 'global' if you want all admins to see it
       // (assuming admins are part of global)
       // but 'admin' topic is safer for private notifications.
+      return admin.messaging().send(payload);
+    });
+
+// 6. Notify Admin on New User Login (Sign up)
+exports.onusercreated = onDocumentCreated(
+    "{root}/Data/Users/{uid}",
+    async (event) => {
+      const data = event.data.data();
+
+      // 1. Increment New User Count for Admins
+      const statsRef = admin.firestore()
+          .doc(`${event.params.root}/Data/AdminStats/notifications`);
+
+      await statsRef.set({
+        newUsersCount: admin.firestore.FieldValue.increment(1),
+        lastUserJoined: data.name,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      }, {merge: true});
+
+      // 2. Send Push Notification to Admins
+      const payload = {
+        notification: {
+          title: "New User Joined! 🚀",
+          body: `${data.name} (${data.phone}) just signed up.`,
+        },
+        android: {
+          notification: {
+            sound: "default",
+            priority: "high",
+          },
+        },
+        apns: {
+          payload: {
+            aps: {
+              sound: "default",
+            },
+          },
+        },
+        topic: "admin",
+      };
+
       return admin.messaging().send(payload);
     });

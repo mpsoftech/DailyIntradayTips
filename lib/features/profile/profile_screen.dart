@@ -12,6 +12,9 @@ import '../../core/providers/view_tracker_provider.dart';
 import '../home/home_provider.dart';
 import '../membership/membership_dialog.dart';
 import 'profile_provider.dart';
+import 'payment_history_screen.dart';
+import '../../core/services/app_review_service.dart';
+import '../../core/providers/admin_providers.dart';
 
 import '../../features/admin/admin_home_screen.dart';
 
@@ -48,7 +51,7 @@ class ProfileScreen extends ConsumerWidget {
                     // Admin Section (Only visible to admins)
                     if (authState.isAdmin) ...[
                       _buildSectionHeader('ADMINISTRATION'),
-                      _buildAdminSection(context),
+                      _buildAdminSection(context, ref),
                       const SizedBox(height: 24),
                     ],
 
@@ -59,7 +62,7 @@ class ProfileScreen extends ConsumerWidget {
 
                     // Account Section
                     _buildSectionHeader('ACCOUNT'),
-                    _buildAccountSection(),
+                    _buildAccountSection(context),
 
                     const SizedBox(height: 24),
 
@@ -311,7 +314,7 @@ class ProfileScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildAccountSection() {
+  Widget _buildAccountSection(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.bgDarkCard,
@@ -333,6 +336,11 @@ class ProfileScreen extends ConsumerWidget {
             iconColor: Colors.teal,
             title: 'Payment History',
             subtitle: 'Plans & transactions',
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                  builder: (context) => const PaymentHistoryScreen()),
+            ),
           ),
           _buildDivider(),
           _buildProfileTile(
@@ -347,7 +355,9 @@ class ProfileScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildAdminSection(BuildContext context) {
+  Widget _buildAdminSection(BuildContext context, WidgetRef ref) {
+    final newUsersCount = ref.watch(adminNotificationsCountProvider).value ?? 0;
+
     return Container(
       decoration: BoxDecoration(
         color: AppColors.bgDarkCard,
@@ -362,6 +372,24 @@ class ProfileScreen extends ConsumerWidget {
             iconColor: AppColors.neonGold,
             title: 'Admin Panel',
             subtitle: 'Manage memberships, IPOs & users',
+            trailing: newUsersCount > 0
+                ? Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppColors.red,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '$newUsersCount',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  )
+                : null,
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (context) => const AdminHomeScreen()),
@@ -381,20 +409,29 @@ class ProfileScreen extends ConsumerWidget {
       ),
       child: Column(
         children: [
-          _buildProfileTile(
-            icon: Icons.notifications_none_rounded,
-            iconBg: Colors.blue.withValues(alpha: 0.1),
-            iconColor: Colors.blue,
-            title: 'Notifications',
-            subtitle: 'Price alerts, picks',
-          ),
+          // _buildProfileTile(
+          //   icon: Icons.notifications_none_rounded,
+          //   iconBg: Colors.blue.withValues(alpha: 0.1),
+          //   iconColor: Colors.blue,
+          //   title: 'Notifications',
+          //   subtitle: 'Price alerts, picks',
+          // ),
+          // _buildDivider(),
+          // _buildProfileTile(
+          //   icon: Icons.settings_outlined,
+          //   iconBg: Colors.red.withValues(alpha: 0.1),
+          //   iconColor: Colors.red,
+          //   title: 'App Settings',
+          //   subtitle: 'Theme, language',
+          // ),
           _buildDivider(),
           _buildProfileTile(
-            icon: Icons.settings_outlined,
-            iconBg: Colors.red.withValues(alpha: 0.1),
-            iconColor: Colors.red,
-            title: 'App Settings',
-            subtitle: 'Theme, language',
+            icon: Icons.star_outline_rounded,
+            iconBg: Colors.amber.withValues(alpha: 0.1),
+            iconColor: Colors.amber,
+            title: 'Rate App',
+            subtitle: 'Support us with a review',
+            onTap: () => AppReviewService.instance.requestReviewManual(),
           ),
           _buildDivider(),
           _buildProfileTile(
@@ -425,6 +462,7 @@ class ProfileScreen extends ConsumerWidget {
     Color iconColor = Colors.white,
     required String title,
     required String subtitle,
+    Widget? trailing,
     VoidCallback? onTap,
   }) {
     return InkWell(
@@ -463,6 +501,10 @@ class ProfileScreen extends ConsumerWidget {
                 ],
               ),
             ),
+            if (trailing != null) ...[
+              trailing,
+              const SizedBox(width: 8),
+            ],
             const Icon(Icons.chevron_right,
                 color: AppColors.textMuted, size: 20),
           ],

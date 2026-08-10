@@ -5,7 +5,7 @@ class Tip {
   final String bs; // Buy/Sell
   final String buyPrice;
   final String sellRate;
-  final List<String> price; // Targets
+  final String price; // Targets
   final String? stopLoss;
   final String? time;
   final String? category; // Long Term, Short Term, Intraday, Special
@@ -68,7 +68,7 @@ class Tip {
       bs: json['bs'] ?? '',
       buyPrice: json['buyPrice'] ?? '',
       sellRate: json['sellRate'] ?? '',
-      price: (json['price'] as List?)?.map((e) => e.toString()).toList() ?? [],
+      price: json['price'] ?? '',
       stopLoss: json['stopLoss'],
       time: json['time'],
       category: json['category'],

@@ -1,12 +1,28 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/config/env_config.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/providers/admin_providers.dart';
 import 'membership_requests_screen.dart';
 import 'user_management_screen.dart';
 import 'ipo_management_screen.dart';
 
-class AdminHomeScreen extends StatelessWidget {
+class AdminHomeScreen extends ConsumerStatefulWidget {
   const AdminHomeScreen({super.key});
+
+  @override
+  ConsumerState<AdminHomeScreen> createState() => _AdminHomeScreenState();
+}
+
+class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Reset new user count when admin opens the panel
+    Future.microtask(() {
+      ref.read(adminStatsProvider.notifier).resetNewUserCount();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {

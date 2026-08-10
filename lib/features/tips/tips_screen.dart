@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
 import '../../core/models/quote.dart';
 import '../../core/theme/app_colors.dart';
 import '../home/home_provider.dart';
@@ -210,9 +211,7 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
     final buyPriceController =
         TextEditingController(text: existingTip?.buyPrice ?? '');
     final targetController = TextEditingController(
-        text: existingTip?.price.isNotEmpty == true
-            ? existingTip!.price.first
-            : '');
+        text: existingTip?.price.isNotEmpty == true ? existingTip!.price : '');
     final stopLossController =
         TextEditingController(text: existingTip?.stopLoss ?? '');
     String selectedCategoryInDialog = existingTip?.category ?? 'Intraday';
@@ -454,12 +453,15 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
                   'company': companyController.text.toUpperCase(),
                   'bs': bsController.text.toUpperCase(),
                   'buyPrice': buyPriceController.text,
-                  'price': [targetController.text],
+                  'price': targetController.text,
                   'stopLoss': stopLossController.text,
                   'sellRate': stopLossController.text,
                   'category': selectedCategoryInDialog,
                   'time': existingTip?.time ??
-                      DateTime.now().toString().substring(11, 16),
+                      formatTipDateTime(DateTime.now()
+                          .toUtc()
+                          .millisecondsSinceEpoch
+                          .toString()),
                   'views': existingTip?.views ?? 0,
                   'updatedAt': existingTip?.updatedAt ??
                       DateTime.now().millisecondsSinceEpoch,
@@ -615,16 +617,28 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
   }) {
     final double entry =
         double.tryParse(tip.buyPrice.replaceAll('₹', '').trim()) ?? 0.0;
+
+    final double targetPrice =
+        double.tryParse(tip.price.replaceAll('₹', '').trim()) ?? 0.0;
+
     final double current = quote?.currentPrice ?? 0.0;
-    final bool isProfit = current >= entry;
+
+// Price used for ROI calculation
+    final double roiPrice = tip.targetDone ? targetPrice : current;
 
     double roiValue = 0.0;
-    if (entry > 0 && current > 0) {
-      roiValue = ((current - entry) / entry) * 100;
-      if (roiValue < -21.0) roiValue = -21.0;
+
+    if (entry > 0 && roiPrice > 0) {
+      roiValue = ((roiPrice - entry) / entry) * 100;
+
+      // Maximum loss shown is -21%
+      if (roiValue < -21.0) {
+        roiValue = -21.0;
+      }
     }
 
-    final String roi = "${roiValue.toStringAsFixed(2)}%";
+    final bool isProfit = roiValue >= 0;
+    final String roi = '${roiValue.toStringAsFixed(2)}%';
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -731,7 +745,7 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
             children: [
               _buildPickDetail('Entry', '₹${tip.buyPrice}'),
               _buildPickDetail(
-                  'Target', tip.price.isNotEmpty ? '₹${tip.price.first}' : '-',
+                  'Target', tip.price.isNotEmpty ? '₹${tip.price}' : '-',
                   showCheck: tip.targetDone),
               _buildPickDetail('SL', tip.stopLoss ?? '₹${tip.sellRate}'),
               _buildPickDetail('ROI', (isProfit ? '+' : '') + roi,
@@ -748,9 +762,13 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
                   style: const TextStyle(
                       color: AppColors.textSecondary, fontSize: 12)),
               const Spacer(),
-              Text(tip.time ?? 'Today',
-                  style: const TextStyle(
-                      color: AppColors.textSecondary, fontSize: 11)),
+              Text(
+                formatTipDateTime(tip.time),
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 11,
+                ),
+              ),
             ],
           ),
         ],
@@ -855,6 +873,22 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
         ],
       ),
     );
+  }
+
+  String formatTipDateTime(String? value) {
+    if (value == null || value.trim().isEmpty) {
+      return 'Today';
+    }
+
+    try {
+      final timestamp = int.parse(value);
+
+      final dateTime = DateTime.fromMillisecondsSinceEpoch(timestamp).toLocal();
+
+      return DateFormat('dd MMM yyyy, hh:mm a').format(dateTime);
+    } catch (e) {
+      return value;
+    }
   }
 }
 
