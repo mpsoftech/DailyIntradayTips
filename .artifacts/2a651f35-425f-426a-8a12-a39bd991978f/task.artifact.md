@@ -1,0 +1,4 @@
+- [x] Implement `getAllEquitySymbols()` in `MarketDataService`
+- [x] Update `fetchQuotesBatch` to support large symbol lists with chunking
+- [x] Refactor `MarketMoversNotifier` to use the full symbol list
+- [x] Verify sorting logic and performance

@@ -747,7 +747,7 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
               _buildPickDetail(
                   'Target', tip.price.isNotEmpty ? '₹${tip.price}' : '-',
                   showCheck: tip.targetDone),
-              _buildPickDetail('SL', tip.stopLoss ?? '₹${tip.sellRate}'),
+              _buildPickDetail('SL', "₹${tip.stopLoss}"),
               _buildPickDetail('ROI', (isProfit ? '+' : '') + roi,
                   valueColor: isProfit ? Colors.green : Colors.red),
             ],
@@ -763,7 +763,7 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
                       color: AppColors.textSecondary, fontSize: 12)),
               const Spacer(),
               Text(
-                formatTipDateTime(tip.time),
+                tip.time ?? "",
                 style: const TextStyle(
                   color: AppColors.textSecondary,
                   fontSize: 11,

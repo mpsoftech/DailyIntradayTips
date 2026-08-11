@@ -8,6 +8,7 @@ class Quote {
   final double previousClose;
   final int timestamp;
   final String symbol;
+  final String? companyName;
   final double volume;
   final String fiftyTwoWeekRange;
   final List<double> history;
@@ -22,6 +23,7 @@ class Quote {
     required this.previousClose,
     required this.timestamp,
     required this.symbol,
+    this.companyName,
     this.volume = 0.0,
     this.fiftyTwoWeekRange = '',
     this.history = const [],
@@ -38,6 +40,7 @@ class Quote {
       previousClose: 0.0,
       timestamp: 0,
       symbol: symbol,
+      companyName: null,
       volume: 0.0,
       fiftyTwoWeekRange: '',
       history: const [],
@@ -51,7 +54,11 @@ class Quote {
     final List<dynamic> closeList = indicators['close'] ?? [];
 
     final price = (meta['regularMarketPrice'] as num?)?.toDouble() ?? 0.0;
-    final prevClose = (meta['previousClose'] as num?)?.toDouble() ?? 0.0;
+    final companyName = meta['shortName'] ?? meta['longName'];
+    final prevClose =
+        ((meta['previousClose'] ?? meta['regularMarketPreviousClose']) as num?)
+                ?.toDouble() ??
+            0.0;
     final change = price - prevClose;
     final changePercent = prevClose != 0.0 ? (change / prevClose) * 100 : 0.0;
 
@@ -70,9 +77,37 @@ class Quote {
       previousClose: prevClose,
       timestamp: (meta['regularMarketTime'] as num?)?.toInt() ?? 0,
       symbol: symbol,
+      companyName: companyName?.toString(),
       volume: (meta['regularMarketVolume'] as num?)?.toDouble() ?? 0.0,
       fiftyTwoWeekRange: meta['fiftyTwoWeekRange']?.toString() ?? '',
       history: history,
+    );
+  }
+
+  factory Quote.fromYahooQuoteJson(Map<String, dynamic> json) {
+    final symbol = json['symbol'] as String;
+    final companyName = json['shortName'] ?? json['longName'];
+    final price = (json['regularMarketPrice'] as num?)?.toDouble() ?? 0.0;
+    final prevClose =
+        (json['regularMarketPreviousClose'] as num?)?.toDouble() ?? 0.0;
+    final change = (json['regularMarketChange'] as num?)?.toDouble() ?? 0.0;
+    final changePercent =
+        (json['regularMarketChangePercent'] as num?)?.toDouble() ?? 0.0;
+
+    return Quote(
+      currentPrice: price,
+      change: change,
+      percentChange: changePercent,
+      highPrice: (json['regularMarketDayHigh'] as num?)?.toDouble() ?? price,
+      lowPrice: (json['regularMarketDayLow'] as num?)?.toDouble() ?? price,
+      openPrice: (json['regularMarketOpen'] as num?)?.toDouble() ?? price,
+      previousClose: prevClose,
+      timestamp: (json['regularMarketTime'] as num?)?.toInt() ?? 0,
+      symbol: symbol,
+      companyName: companyName?.toString(),
+      volume: (json['regularMarketVolume'] as num?)?.toDouble() ?? 0.0,
+      fiftyTwoWeekRange: json['fiftyTwoWeekRange']?.toString() ?? '',
+      history: const [],
     );
   }
 
@@ -87,6 +122,7 @@ class Quote {
       'previousClose': previousClose,
       'timestamp': timestamp,
       'symbol': symbol,
+      'companyName': companyName,
       'volume': volume,
       'fiftyTwoWeekRange': fiftyTwoWeekRange,
       'history': history,
@@ -104,12 +140,45 @@ class Quote {
       previousClose: (json['previousClose'] as num).toDouble(),
       timestamp: (json['timestamp'] as num).toInt(),
       symbol: json['symbol'] as String,
+      companyName: json['companyName'] as String?,
       volume: (json['volume'] as num?)?.toDouble() ?? 0.0,
       fiftyTwoWeekRange: json['fiftyTwoWeekRange'] as String? ?? '',
       history: (json['history'] as List<dynamic>?)
               ?.map((e) => (e as num).toDouble())
               .toList() ??
           const [],
+    );
+  }
+
+  Quote copyWith({
+    double? currentPrice,
+    double? change,
+    double? percentChange,
+    double? highPrice,
+    double? lowPrice,
+    double? openPrice,
+    double? previousClose,
+    int? timestamp,
+    String? symbol,
+    String? companyName,
+    double? volume,
+    String? fiftyTwoWeekRange,
+    List<double>? history,
+  }) {
+    return Quote(
+      currentPrice: currentPrice ?? this.currentPrice,
+      change: change ?? this.change,
+      percentChange: percentChange ?? this.percentChange,
+      highPrice: highPrice ?? this.highPrice,
+      lowPrice: lowPrice ?? this.lowPrice,
+      openPrice: openPrice ?? this.openPrice,
+      previousClose: previousClose ?? this.previousClose,
+      timestamp: timestamp ?? this.timestamp,
+      symbol: symbol ?? this.symbol,
+      companyName: companyName ?? this.companyName,
+      volume: volume ?? this.volume,
+      fiftyTwoWeekRange: fiftyTwoWeekRange ?? this.fiftyTwoWeekRange,
+      history: history ?? this.history,
     );
   }
 }

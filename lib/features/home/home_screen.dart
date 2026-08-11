@@ -78,38 +78,40 @@ class HomeScreen extends ConsumerWidget {
                           )),
                   const SizedBox(height: 12),
                   if (homeState.tips.isNotEmpty)
-                    SizedBox(
-                      height: 230,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: homeState.tips.take(5).length,
-                        separatorBuilder: (context, index) =>
-                            const SizedBox(width: 16),
-                        itemBuilder: (context, index) {
-                          final tip = homeState.tips[index];
-                          final quote = homeState.quotes[tip.company];
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: IntrinsicHeight(
+                        child: Row(
+                          children: homeState.tips.take(5).map((tip) {
+                            final quote = homeState.quotes[tip.company];
+                            final isLast = tip == homeState.tips.take(5).last;
 
-                          // Track view
-                          WidgetsBinding.instance.addPostFrameCallback((_) {
-                            ref
-                                .read(viewedTipsProvider.notifier)
-                                .markAsViewed(tip.company);
-                          });
+                            // Track view
+                            WidgetsBinding.instance.addPostFrameCallback((_) {
+                              ref
+                                  .read(viewedTipsProvider.notifier)
+                                  .markAsViewed(tip.company);
+                            });
 
-                          return SizedBox(
-                            width: MediaQuery.of(context).size.width * 0.85,
-                            child: _buildTopPickCard(
-                              tip,
-                              quote,
-                              isAdmin: isAdmin,
-                              onToggleTarget: (isDone) {
-                                ref
-                                    .read(marketDataServiceProvider)
-                                    .updateTipTargetStatus(tip.company, isDone);
-                              },
-                            ),
-                          );
-                        },
+                            return Padding(
+                              padding: EdgeInsets.only(right: isLast ? 0 : 16),
+                              child: SizedBox(
+                                width: MediaQuery.of(context).size.width * 0.85,
+                                child: _buildTopPickCard(
+                                  tip,
+                                  quote,
+                                  isAdmin: isAdmin,
+                                  onToggleTarget: (isDone) {
+                                    ref
+                                        .read(marketDataServiceProvider)
+                                        .updateTipTargetStatus(
+                                            tip.company, isDone);
+                                  },
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
                       ),
                     ),
                   const SizedBox(height: 24),
@@ -305,23 +307,57 @@ class HomeScreen extends ConsumerWidget {
             height: 64,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(
-                  color: (isBullish ? Colors.green : Colors.red)
-                      .withValues(alpha: 0.5),
-                  width: 4),
+              color: Colors.black.withValues(alpha: 0.15),
             ),
-            alignment: Alignment.center,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
+            child: Stack(
+              alignment: Alignment.center,
               children: [
-                Text('$scoreValue',
-                    style: const TextStyle(
+                // Background ring
+                SizedBox(
+                  width: 64,
+                  height: 64,
+                  child: CircularProgressIndicator(
+                    value: 1.0,
+                    strokeWidth: 4,
+                    color: (isBullish ? Colors.green : Colors.red)
+                        .withValues(alpha: 0.15),
+                  ),
+                ),
+
+                // Progress ring
+                SizedBox(
+                  width: 64,
+                  height: 64,
+                  child: CircularProgressIndicator(
+                    value: (scoreValue / 100).clamp(0.0, 1.0),
+                    strokeWidth: 4,
+                    strokeCap: StrokeCap.round,
+                    color: isBullish ? Colors.green : Colors.red,
+                  ),
+                ),
+
+                // Score text
+                Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      '$scoreValue',
+                      style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.bold,
-                        fontSize: 18)),
-                Text(isBullish ? 'Bullish\nScore' : 'Bearish\nScore',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white, fontSize: 8)),
+                        fontSize: 18,
+                      ),
+                    ),
+                    Text(
+                      isBullish ? 'Bullish\nScore' : 'Bearish\nScore',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 8,
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           )
@@ -423,19 +459,31 @@ class HomeScreen extends ConsumerWidget {
   }) {
     final double entry =
         double.tryParse(tip.buyPrice.replaceAll('₹', '').trim()) ?? 0.0;
+
+    final double targetPrice =
+        double.tryParse(tip.price.replaceAll('₹', '').trim()) ?? 0.0;
+
     final double current = quote?.currentPrice ?? 0.0;
-    final bool isProfit = current >= entry;
+
+// Price used for ROI calculation
+    final double roiPrice = tip.targetDone ? targetPrice : current;
 
     double roiValue = 0.0;
-    if (entry > 0 && current > 0) {
-      roiValue = ((current - entry) / entry) * 100;
-      if (roiValue < -21.0) roiValue = -21.0;
+
+    if (entry > 0 && roiPrice > 0) {
+      roiValue = ((roiPrice - entry) / entry) * 100;
+
+      // Maximum loss shown is -21%
+      if (roiValue < -21.0) {
+        roiValue = -21.0;
+      }
     }
 
-    final String roi = "${roiValue.toStringAsFixed(2)}%";
+    final bool isProfit = roiValue >= 0;
+    final String roi = '${roiValue.toStringAsFixed(2)}%';
 
     return PriceUpdateEffect(
-      value: current,
+      value: tip.targetDone ? 0.0 : current,
       child: Container(
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
@@ -495,9 +543,9 @@ class HomeScreen extends ConsumerWidget {
                 Text(tip.company,
                     style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 24,
+                        fontSize: 20,
                         fontWeight: FontWeight.bold)),
-                const SizedBox(width: 12),
+                const SizedBox(width: 8),
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -508,7 +556,7 @@ class HomeScreen extends ConsumerWidget {
                   child: Text(tip.bs,
                       style: const TextStyle(
                           color: Colors.green,
-                          fontSize: 10,
+                          fontSize: 8,
                           fontWeight: FontWeight.bold)),
                 ),
                 const Spacer(),
@@ -535,7 +583,7 @@ class HomeScreen extends ConsumerWidget {
                   tip.price.isNotEmpty ? '₹${tip.price}' : '-',
                   showCheck: tip.targetDone,
                 ),
-                _buildPickDetail('SL', tip.stopLoss ?? '₹${tip.sellRate}'),
+                _buildPickDetail('SL', '₹${tip.stopLoss}'),
                 _buildPickDetail('ROI', roi,
                     valueColor: isProfit ? Colors.green : Colors.red),
               ],
@@ -551,6 +599,10 @@ class HomeScreen extends ConsumerWidget {
                 Text(tip.formattedViews,
                     style: const TextStyle(
                         color: AppColors.textSecondary, fontSize: 12)),
+                const Spacer(),
+                Text(tip.time ?? 'Today',
+                    style: const TextStyle(
+                        color: AppColors.textSecondary, fontSize: 11)),
               ],
             ),
           ],

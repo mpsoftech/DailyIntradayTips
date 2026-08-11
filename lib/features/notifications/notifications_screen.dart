@@ -1,14 +1,17 @@
 import 'dart:io';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/router/auth_state.dart';
 import '../../core/network/api_client.dart';
 import '../../core/services/notification_service.dart';
 import '../../core/models/news_item.dart';
+import 'news_provider.dart';
 
 class NotificationsScreen extends ConsumerStatefulWidget {
   const NotificationsScreen({super.key});
@@ -105,6 +108,25 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
   }
 
   Widget _buildNewsList(String category, bool isAdmin) {
+    if (category == 'GlobalNews') {
+      final newsState = ref.watch(globalNewsProvider);
+
+      if (newsState.isLoading && newsState.items.isEmpty) {
+        return const Center(child: CircularProgressIndicator());
+      }
+
+      if (newsState.items.isEmpty) {
+        return const Center(
+          child: Text(
+            'No Global News at the moment',
+            style: TextStyle(color: AppColors.textSecondary),
+          ),
+        );
+      }
+
+      return _buildNewsListView(newsState.items, isAdmin, category);
+    }
+
     return StreamBuilder<List<Map<String, dynamic>>>(
       stream: ApiClient.instance.getNewsStream(category),
       builder: (context, snapshot) {
@@ -122,24 +144,36 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
 
         final items = snapshot.data!.map((e) => NewsItem.fromJson(e)).toList();
 
-        return ListView.builder(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
-          itemCount: items.length,
-          itemBuilder: (context, index) {
-            final item = items[index];
-            final prevItem = index > 0 ? items[index - 1] : null;
-            final showDivider = _shouldShowDateDivider(prevItem, item);
-
-            return Column(
-              children: [
-                if (showDivider) _buildDateDivider(item.dateTime),
-                _buildNewsCard(item, isAdmin, category),
-                const SizedBox(height: 16),
-              ],
-            );
-          },
-        );
+        return _buildNewsListView(items, isAdmin, category);
       },
+    );
+  }
+
+  Widget _buildNewsListView(
+      List<NewsItem> items, bool isAdmin, String category) {
+    return RefreshIndicator(
+      onRefresh: () async {
+        if (category == 'GlobalNews') {
+          await ref.read(globalNewsProvider.notifier).fetchNews();
+        }
+      },
+      child: ListView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 120),
+        itemCount: items.length,
+        itemBuilder: (context, index) {
+          final item = items[index];
+          final prevItem = index > 0 ? items[index - 1] : null;
+          final showDivider = _shouldShowDateDivider(prevItem, item);
+
+          return Column(
+            children: [
+              if (showDivider) _buildDateDivider(item.dateTime),
+              _buildNewsCard(item, isAdmin, category),
+              const SizedBox(height: 16),
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -193,115 +227,130 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
   Widget _buildNewsCard(NewsItem item, bool isAdmin, String category) {
     final hasImage = item.type == 'image' && item.imgUrl != null;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.bgDarkCard,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (hasImage)
-            AspectRatio(
-              aspectRatio: 16 / 9,
-              child: Stack(
-                children: [
-                  Image.network(
-                    item.imgUrl!,
-                    width: double.infinity,
-                    height: double.infinity,
-                    fit: BoxFit.cover,
-                    loadingBuilder: (context, child, loadingProgress) {
-                      if (loadingProgress == null) return child;
-                      return Container(
+    return GestureDetector(
+      onTap: item.url != null
+          ? () async {
+              final uri = Uri.tryParse(item.url!);
+              if (uri != null && await canLaunchUrl(uri)) {
+                await launchUrl(uri, mode: LaunchMode.externalApplication);
+              }
+            }
+          : null,
+      child: Container(
+        decoration: BoxDecoration(
+          color: AppColors.bgDarkCard,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (hasImage)
+              AspectRatio(
+                aspectRatio: 16 / 9,
+                child: Stack(
+                  children: [
+                    Image.network(
+                      item.imgUrl!,
+                      width: double.infinity,
+                      height: double.infinity,
+                      fit: BoxFit.cover,
+                      loadingBuilder: (context, child, loadingProgress) {
+                        if (loadingProgress == null) return child;
+                        return Container(
+                          color: Colors.white.withValues(alpha: 0.05),
+                          child: const Center(
+                              child: CircularProgressIndicator(strokeWidth: 2)),
+                        );
+                      },
+                      errorBuilder: (_, __, ___) => Container(
                         color: Colors.white.withValues(alpha: 0.05),
                         child: const Center(
-                            child: CircularProgressIndicator(strokeWidth: 2)),
-                      );
-                    },
-                    errorBuilder: (_, __, ___) => Container(
-                      color: Colors.white.withValues(alpha: 0.05),
-                      child: const Center(
-                          child: Icon(Icons.broken_image, color: Colors.grey)),
-                    ),
-                  ),
-                  Positioned(
-                    top: 12,
-                    left: 12,
-                    child: _buildCategoryBadge(category),
-                  ),
-                  if (isAdmin)
-                    Positioned(
-                      top: 4,
-                      right: 4,
-                      child: IconButton(
-                        icon: const Icon(Icons.delete_forever_rounded,
-                            color: Colors.redAccent, size: 22),
-                        onPressed: () => _confirmDelete(category, item),
+                            child:
+                                Icon(Icons.broken_image, color: Colors.grey)),
                       ),
                     ),
+                    Positioned(
+                      top: 12,
+                      left: 12,
+                      child: _buildCategoryBadge(category),
+                    ),
+                    if (isAdmin && category == 'AppNews')
+                      Positioned(
+                        top: 4,
+                        right: 4,
+                        child: IconButton(
+                          icon: const Icon(Icons.delete_forever_rounded,
+                              color: Colors.redAccent, size: 22),
+                          onPressed: () => _confirmDelete(category, item),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (!hasImage)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        _buildCategoryBadge(category),
+                        if (isAdmin && category == 'AppNews')
+                          IconButton(
+                            icon: const Icon(Icons.delete_outline,
+                                color: AppColors.red, size: 20),
+                            onPressed: () => _confirmDelete(category, item),
+                            constraints: const BoxConstraints(),
+                            padding: EdgeInsets.zero,
+                          ),
+                      ],
+                    ),
+                  if (!hasImage) const SizedBox(height: 12),
+                  if (item.title != null) ...[
+                    Text(
+                      item.title!,
+                      style: const TextStyle(
+                        color: AppColors.neonGold,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        height: 1.2,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                  _buildSelectableLinkifyText(item.content),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      const Icon(Icons.access_time_rounded,
+                          color: Colors.white24, size: 12),
+                      const SizedBox(width: 4),
+                      Text(
+                        DateFormat('hh:mm a').format(item.dateTime),
+                        style: const TextStyle(
+                            color: Colors.white24, fontSize: 10),
+                      ),
+                      const Spacer(),
+                      Text(
+                        item.source?.toUpperCase() ?? 'DAILY INTRADAY TIPS',
+                        style: TextStyle(
+                          color: AppColors.neonGold.withValues(alpha: 0.5),
+                          fontSize: 9,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
-          Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (!hasImage)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      _buildCategoryBadge(category),
-                      if (isAdmin)
-                        IconButton(
-                          icon: const Icon(Icons.delete_outline,
-                              color: AppColors.red, size: 20),
-                          onPressed: () => _confirmDelete(category, item),
-                          constraints: const BoxConstraints(),
-                          padding: EdgeInsets.zero,
-                        ),
-                    ],
-                  ),
-                if (!hasImage) const SizedBox(height: 12),
-                Text(
-                  item.content,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    height: 1.5,
-                    fontWeight: FontWeight.w400,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    const Icon(Icons.access_time_rounded,
-                        color: Colors.white24, size: 12),
-                    const SizedBox(width: 4),
-                    Text(
-                      DateFormat('hh:mm a').format(item.dateTime),
-                      style:
-                          const TextStyle(color: Colors.white24, fontSize: 10),
-                    ),
-                    const Spacer(),
-                    Text(
-                      'DAILY INTRADAY TIPS',
-                      style: TextStyle(
-                        color: AppColors.neonGold.withValues(alpha: 0.5),
-                        fontSize: 9,
-                        fontWeight: FontWeight.bold,
-                        letterSpacing: 1,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -326,6 +375,61 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
           fontSize: 9,
           fontWeight: FontWeight.bold,
         ),
+      ),
+    );
+  }
+
+  Widget _buildSelectableLinkifyText(String text) {
+    final List<TextSpan> children = [];
+    final urlRegExp = RegExp(
+      r'((https?|ftp|file):\/\/)?([\da-z\.-]+)\.([a-z\.]{2,6})([\/\w \.-]*)*\/?',
+      caseSensitive: false,
+    );
+
+    int lastMatchEnd = 0;
+    for (final match in urlRegExp.allMatches(text)) {
+      // Add text before match
+      if (match.start > lastMatchEnd) {
+        children.add(TextSpan(
+          text: text.substring(lastMatchEnd, match.start),
+          style: const TextStyle(color: Colors.white),
+        ));
+      }
+
+      final url = match.group(0)!;
+      children.add(TextSpan(
+        text: url,
+        style: const TextStyle(
+          color: Colors.blue,
+          decoration: TextDecoration.underline,
+        ),
+        recognizer: TapGestureRecognizer()
+          ..onTap = () async {
+            final uri =
+                Uri.tryParse(url.startsWith('http') ? url : 'https://$url');
+            if (uri != null && await canLaunchUrl(uri)) {
+              await launchUrl(uri, mode: LaunchMode.externalApplication);
+            }
+          },
+      ));
+
+      lastMatchEnd = match.end;
+    }
+
+    // Add remaining text
+    if (lastMatchEnd < text.length) {
+      children.add(TextSpan(
+        text: text.substring(lastMatchEnd),
+        style: const TextStyle(color: Colors.white),
+      ));
+    }
+
+    return SelectableText.rich(
+      TextSpan(children: children),
+      style: const TextStyle(
+        fontSize: 15,
+        height: 1.5,
+        fontWeight: FontWeight.w400,
       ),
     );
   }

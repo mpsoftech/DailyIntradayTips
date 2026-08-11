@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../core/models/quote.dart';
 import '../../core/theme/app_colors.dart';
+import 'market_movers_provider.dart';
 import 'stock_detail_screen.dart';
 
-class MarketMoversScreen extends StatefulWidget {
+class MarketMoversScreen extends ConsumerStatefulWidget {
   final int initialIndex;
   const MarketMoversScreen({super.key, this.initialIndex = 0});
 
   @override
-  State<MarketMoversScreen> createState() => _MarketMoversScreenState();
+  ConsumerState<MarketMoversScreen> createState() => _MarketMoversScreenState();
 }
 
-class _MarketMoversScreenState extends State<MarketMoversScreen>
+class _MarketMoversScreenState extends ConsumerState<MarketMoversScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
 
@@ -29,6 +32,8 @@ class _MarketMoversScreenState extends State<MarketMoversScreen>
 
   @override
   Widget build(BuildContext context) {
+    final moversState = ref.watch(marketMoversProvider);
+
     return Scaffold(
       backgroundColor: AppColors.bgDark,
       appBar: AppBar(
@@ -39,7 +44,7 @@ class _MarketMoversScreenState extends State<MarketMoversScreen>
           onPressed: () => Navigator.pop(context),
         ),
         title: const Text(
-          'Top Gainers',
+          'Market Movers',
           style: TextStyle(
             color: Colors.white,
             fontSize: 18,
@@ -60,51 +65,86 @@ class _MarketMoversScreenState extends State<MarketMoversScreen>
           ],
         ),
       ),
-      body: TabBarView(
-        controller: _tabController,
-        children: [
-          _buildMoversList(isGainers: true),
-          _buildMoversList(isGainers: false),
-        ],
+      body: moversState.isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : moversState.errorMessage != null
+              ? _buildErrorUI(moversState.errorMessage!)
+              : TabBarView(
+                  controller: _tabController,
+                  children: [
+                    _buildMoversList(moversState.gainers, isGainers: true),
+                    _buildMoversList(moversState.losers, isGainers: false),
+                  ],
+                ),
+    );
+  }
+
+  Widget _buildErrorUI(String message) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32.0),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.error_outline_rounded,
+                color: AppColors.red, size: 64),
+            const SizedBox(height: 16),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white70, fontSize: 16),
+            ),
+            const SizedBox(height: 24),
+            ElevatedButton.icon(
+              onPressed: () =>
+                  ref.read(marketMoversProvider.notifier).fetchMovers(),
+              icon: const Icon(Icons.refresh_rounded),
+              label: const Text('Try Again'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: AppColors.neonPurple,
+                foregroundColor: Colors.white,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildMoversList({required bool isGainers}) {
-    // Dummy data
-    final data = isGainers
-        ? [
-            {'symbol': 'TATACOMM', 'price': '1,800.70', 'change': '+2.23%'},
-            {'symbol': 'M&M', 'price': '3,229.70', 'change': '+1.71%'},
-            {'symbol': 'TCS', 'price': '2,242.90', 'change': '+1.57%'},
-            {'symbol': 'HCLTECH', 'price': '1,244.70', 'change': '+0.60%'},
-            {'symbol': 'KOTAKBANK', 'price': '383.35', 'change': '+0.58%'},
-            {'symbol': 'SUNPHARMA', 'price': '1,954.00', 'change': '+0.57%'},
-            {'symbol': 'HINDUNILVR', 'price': '2,161.80', 'change': '+0.33%'},
-            {'symbol': 'ONGC', 'price': '252.37', 'change': '+0.19%'},
-          ]
-        : [
-            {'symbol': 'RELIANCE', 'price': '2,450.00', 'change': '-1.23%'},
-            {'symbol': 'INFY', 'price': '1,420.70', 'change': '-1.71%'},
-            {'symbol': 'ICICIBANK', 'price': '942.90', 'change': '-1.57%'},
-            {'symbol': 'AXISBANK', 'price': '1,044.70', 'change': '-0.60%'},
-          ];
+  Widget _buildMoversList(List<Quote> quotes, {required bool isGainers}) {
+    if (quotes.isEmpty) {
+      return Center(
+        child: Text(
+          isGainers ? 'No gainers found' : 'No losers found',
+          style: const TextStyle(color: AppColors.textSecondary),
+        ),
+      );
+    }
 
     return ListView.separated(
       padding: const EdgeInsets.all(16),
-      itemCount: data.length,
+      itemCount: quotes.length,
       separatorBuilder: (context, index) => const SizedBox(height: 12),
       itemBuilder: (context, index) {
-        final item = data[index];
+        final quote = quotes[index];
+        final symbol = quote.symbol.replaceAll('.NS', '');
+
         return GestureDetector(
           onTap: () {
             Navigator.push(
               context,
               MaterialPageRoute(
                 builder: (context) => StockDetailScreen(
-                  symbol: item['symbol']!,
-                  price: item['price']!,
-                  change: item['change']!,
+                  symbol: symbol,
+                  price: quote.currentPrice.toStringAsFixed(2),
+                  change:
+                      '${quote.change >= 0 ? '+' : ''}${quote.percentChange.toStringAsFixed(2)}%',
+                  quote: quote,
                 ),
               ),
             );
@@ -112,25 +152,56 @@ class _MarketMoversScreenState extends State<MarketMoversScreen>
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
             decoration: BoxDecoration(
-              color: const Color(0xFF1E2430),
-              borderRadius: BorderRadius.circular(30),
+              color: AppColors.bgDarkCard,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  item['symbol']!,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        quote.companyName ?? symbol,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Text(
+                            symbol,
+                            style: const TextStyle(
+                              color: AppColors.textSecondary,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Vol: ${_formatVolume(quote.volume)}',
+                            style: const TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Text(
-                      '₹${item['price']}',
+                      '₹${quote.currentPrice.toStringAsFixed(2)}',
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 18,
@@ -139,9 +210,11 @@ class _MarketMoversScreenState extends State<MarketMoversScreen>
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      item['change']!,
+                      '${quote.change >= 0 ? '+' : ''}${quote.change.toStringAsFixed(2)} (${quote.percentChange.toStringAsFixed(2)}%)',
                       style: TextStyle(
-                        color: isGainers ? Colors.green : Colors.red,
+                        color: quote.percentChange >= 0
+                            ? Colors.green
+                            : AppColors.red,
                         fontSize: 12,
                         fontWeight: FontWeight.w500,
                       ),
@@ -154,5 +227,16 @@ class _MarketMoversScreenState extends State<MarketMoversScreen>
         );
       },
     );
+  }
+
+  String _formatVolume(double volume) {
+    if (volume >= 10000000) {
+      return '${(volume / 10000000).toStringAsFixed(2)} Cr';
+    } else if (volume >= 100000) {
+      return '${(volume / 100000).toStringAsFixed(2)} L';
+    } else if (volume >= 1000) {
+      return '${(volume / 1000).toStringAsFixed(1)} K';
+    }
+    return volume.toStringAsFixed(0);
   }
 }

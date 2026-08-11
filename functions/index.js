@@ -28,7 +28,7 @@ exports.ontipcreated = onDocumentCreated("{root}/Data/Tips/{tipId}",
             },
           },
         },
-        topic: "global",
+        topic: event.params.root === "Dev" ? "admin" : "global",
       };
 
       return admin.messaging().send(payload);
@@ -58,7 +58,7 @@ exports.ontrustboxcreated = onDocumentCreated("{root}/Data/TrustBox/{id}",
             },
           },
         },
-        topic: "global",
+        topic: event.params.root === "Dev" ? "admin" : "global",
       };
 
       return admin.messaging().send(payload);
@@ -89,7 +89,7 @@ exports.onspecialtipsreviewcreated = onDocumentCreated(
             },
           },
         },
-        topic: "global",
+        topic: event.params.root === "Dev" ? "admin" : "global",
       };
 
       return admin.messaging().send(payload);
@@ -120,7 +120,7 @@ exports.onnewscreated = onDocumentCreated("{root}/Data/{category}/{id}",
             },
           },
         },
-        topic: "global",
+        topic: event.params.root === "Dev" ? "admin" : "global",
       };
 
       return admin.messaging().send(payload);

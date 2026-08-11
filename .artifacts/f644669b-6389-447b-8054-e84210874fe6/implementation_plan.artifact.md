@@ -1,48 +1,50 @@
-# Implementation Plan - ROI Logic Correction
+# Implementation Plan - Fetch Global News from API
 
-The current ROI logic contains mathematical errors and inconsistencies between screens. This plan corrects the ROI formula and ensures it behaves correctly when a target is hit.
-
-## Analysis of Current Logic
-In `tips_screen.dart`:
-```dart
-if(tip.targetDone){
-  roiValue = entry - targetPrice * 100;
-}
-```
-**Issues:**
-1. **Operator Precedence**: `entry - targetPrice * 100` calculates `entry - (targetPrice * 100)`.
-2. **Incorrect Formula**: Standard ROI is `((Sell - Buy) / Buy) * 100`.
-3. **Missing Division**: It doesn't divide by the entry price.
+Replace the Firestore-driven Global News with real-time news from the Marketaux API, including local caching and deduplication.
 
 ## Proposed Changes
 
-### [MODIFY] [tips_screen.dart](file:///Users/mpcreative/development/DailyIntradayTips/lib/features/tips/tips_screen.dart)
-- Update ROI calculation to use the standard formula.
-- Use `targetPrice` when `targetDone` is true, otherwise use `current`.
-- Fix `tip.price.first` bug (since `price` is a `String`).
+### Core Models
 
-### [MODIFY] [home_screen.dart](file:///Users/mpcreative/development/DailyIntradayTips/lib/features/home/home_screen.dart)
-- Update ROI calculation to be consistent with `tips_screen.dart`, accounting for `targetDone` and `targetPrice`.
+#### [MODIFY] [news_item.dart](file:///Users/mpcreative/development/DailyIntradayTips/lib/core/models/news_item.dart)
+- Add optional fields: `url`, `source`, `summary`, and `title`.
+- Update `fromJson` and `toJson` to handle these new fields.
+- Improve `dateTime` getter to handle ISO 8601 strings (common in APIs) in addition to Unix timestamps.
 
-## Corrected Logic Snippet:
-```dart
-double roiValue = 0.0;
-if (entry > 0) {
-  // Use targetPrice if hit, otherwise use current market price
-  final double sellPrice = (tip.targetDone && targetPrice > 0) ? targetPrice : current;
+### Core Services
 
-  if (sellPrice > 0) {
-    roiValue = ((sellPrice - entry) / entry) * 100;
+#### [NEW] [news_service.dart](file:///Users/mpcreative/development/DailyIntradayTips/lib/core/services/news_service.dart)
+- Create a service to handle Marketaux API calls.
+- Method `fetchGlobalNews()`:
+    - Calls `https://api.marketaux.com/v1/news/all?language=en&api_token=$apiKey&limit=10`.
+    - Maps the response to `NewsItem` objects.
 
-    // Maintain the -21.0 cap for current price fluctuations if not targetDone
-    if (!tip.targetDone && roiValue < -21.0) {
-      roiValue = -21.0;
-    }
-  }
-}
-```
+### Core Providers
+
+#### [NEW] [news_provider.dart](file:///Users/mpcreative/development/DailyIntradayTips/lib/features/notifications/news_provider.dart)
+- Create `globalNewsProvider` (StateNotifierProvider).
+- Logic:
+    - Load cached news from `SharedPreferences` on init.
+    - Fetch fresh news from `NewsService`.
+    - Merge new items with cached items, avoiding duplicates by `title`.
+    - Maintain a limit of 50 items.
+    - Save updated list to `SharedPreferences`.
+
+### UI Components
+
+#### [MODIFY] [notifications_screen.dart](file:///Users/mpcreative/development/DailyIntradayTips/lib/features/notifications/notifications_screen.dart)
+- Update `_buildNewsList` for the `GlobalNews` category:
+    - Instead of `StreamBuilder` for Firestore, use `ref.watch(globalNewsProvider)`.
+- Update `_buildNewsCard`:
+    - Display `title` if available (API news).
+    - Make the card clickable to open `url` in browser using `url_launcher`.
+    - Show `source` at the bottom of the card.
 
 ## Verification Plan
-1. **Manual Check**: Verify ROI on Home and Tips screens.
-2. **Target Done Test**: Set a tip as `targetDone` in Firestore and verify the ROI reflects the target price correctly.
-3. **Compilation Check**: Ensure `tip.price.first` error is resolved.
+
+### Manual Verification
+1. **Initial Load**: Open the Global News tab. Verify it shows a loading indicator and then populates with news from Marketaux.
+2. **Click Action**: Tap on a global news item. Verify it opens the full article in the browser.
+3. **Caching**: Turn off the internet and reopen the app. Verify that previously fetched global news is still visible (loaded from cache).
+4. **App News**: Verify that the "App News" tab still correctly shows messages from Firestore and allows admins to post/delete.
+5. **Deduplication**: Verify that refreshing doesn't create duplicate entries for the same news item.

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/models/quote.dart';
 import '../../core/theme/app_colors.dart';
+import '../watchlist/watchlist_provider.dart';
 
-class StockDetailScreen extends StatelessWidget {
+class StockDetailScreen extends ConsumerWidget {
   final String symbol;
   final String price;
   final String change;
@@ -17,8 +19,10 @@ class StockDetailScreen extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final bool isUp = !change.contains('-');
+    final watchlist = ref.watch(watchlistProvider);
+    final isInWatchlist = watchlist.symbols.contains(symbol);
 
     return Scaffold(
       backgroundColor: AppColors.bgDark,
@@ -26,7 +30,7 @@ class StockDetailScreen extends StatelessWidget {
         backgroundColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
+          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white),
           onPressed: () => Navigator.pop(context),
         ),
         title: Column(
@@ -43,7 +47,7 @@ class StockDetailScreen extends StatelessWidget {
             Text(
               '₹$price $change',
               style: TextStyle(
-                color: isUp ? Colors.green : Colors.red,
+                color: isUp ? Colors.green : AppColors.red,
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
               ),
@@ -52,21 +56,15 @@ class StockDetailScreen extends StatelessWidget {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.add, color: Colors.white),
-            onPressed: () {},
-          ),
-          Container(
-            margin: const EdgeInsets.only(right: 16, top: 8, bottom: 8),
-            decoration: const BoxDecoration(
-              color: AppColors.neonPurple,
-              shape: BoxShape.circle,
+            icon: Icon(
+              isInWatchlist ? Icons.star_rounded : Icons.star_outline_rounded,
+              color: isInWatchlist ? AppColors.neonGold : Colors.white,
             ),
-            child: IconButton(
-              icon:
-                  const Icon(Icons.trending_up, color: Colors.white, size: 20),
-              onPressed: () {},
-            ),
+            onPressed: () {
+              ref.read(watchlistProvider.notifier).toggleWatchlist(symbol);
+            },
           ),
+          const SizedBox(width: 8),
         ],
       ),
       body: SingleChildScrollView(
@@ -76,28 +74,43 @@ class StockDetailScreen extends StatelessWidget {
           children: [
             // OHLC Card
             _buildInfoCard(
-              child: GridView.count(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisCount: 2,
-                childAspectRatio: 2.5,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _buildDetailItem('Open',
-                      '₹${quote?.openPrice.toStringAsFixed(2) ?? '0.00'}'),
-                  _buildDetailItem('Close',
-                      '₹${quote?.previousClose.toStringAsFixed(2) ?? '0.00'}'),
-                  _buildDetailItem('High',
-                      '₹${quote?.highPrice.toStringAsFixed(2) ?? '0.00'}',
-                      color: Colors.green),
-                  _buildDetailItem(
-                      'Low', '₹${quote?.lowPrice.toStringAsFixed(2) ?? '0.00'}',
-                      color: Colors.red),
+                  const Text(
+                    'Market Summary',
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 16),
+                  GridView.count(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    crossAxisCount: 2,
+                    childAspectRatio: 2.5,
+                    children: [
+                      _buildDetailItem('Open',
+                          '₹${quote?.openPrice.toStringAsFixed(2) ?? '0.00'}'),
+                      _buildDetailItem('Prev Close',
+                          '₹${quote?.previousClose.toStringAsFixed(2) ?? '0.00'}'),
+                      _buildDetailItem('High',
+                          '₹${quote?.highPrice.toStringAsFixed(2) ?? '0.00'}',
+                          color: Colors.green),
+                      _buildDetailItem('Low',
+                          '₹${quote?.lowPrice.toStringAsFixed(2) ?? '0.00'}',
+                          color: AppColors.red),
+                    ],
+                  ),
                 ],
               ),
             ),
             const SizedBox(height: 24),
+
+            // Performance Card
             const Text(
-              'Technical Indicators',
+              'Market Depth',
               style: TextStyle(
                 color: Colors.white,
                 fontSize: 18,
@@ -105,34 +118,21 @@ class StockDetailScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 16),
-            // Volume Profile & Range Card
             _buildInfoCard(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Volume: ${quote?.volume.toStringAsFixed(0) ?? '0'}',
-                      style: const TextStyle(
-                          color: AppColors.textSecondary, fontSize: 13)),
-                  const SizedBox(height: 8),
-                  Stack(
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Container(
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: Colors.white10,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
-                      Container(
-                        height: 8,
-                        width: MediaQuery.of(context).size.width * 0.5,
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            colors: [AppColors.neonPurple, Colors.blueAccent],
-                          ),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
+                      const Text('Volume',
+                          style: TextStyle(
+                              color: AppColors.textSecondary, fontSize: 13)),
+                      Text('${_formatLargeNumber(quote?.volume ?? 0)}',
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 14,
+                              fontWeight: FontWeight.bold)),
                     ],
                   ),
                   const SizedBox(height: 20),
@@ -140,57 +140,48 @@ class StockDetailScreen extends StatelessWidget {
                       style: TextStyle(
                           color: AppColors.textSecondary, fontSize: 13)),
                   const SizedBox(height: 12),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      _buildRangeText(
-                          quote?.fiftyTwoWeekRange.split('-').first.trim() ??
-                              '0.00'),
-                      _buildRangeText(
-                          quote?.fiftyTwoWeekRange.split('-').last.trim() ??
-                              '0.00'),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            // Buy/Sell Qty Card
-            _buildInfoCard(
-              child: Column(
-                children: [
-                  _buildQtyItem('Buy Qty', '125k', Colors.green),
-                  const Divider(color: Colors.white10, height: 24),
-                  _buildQtyItem('Sell Qty', '98k', Colors.red),
+                  _buildRangeIndicator(context),
                 ],
               ),
             ),
             const SizedBox(height: 24),
-            // Trader's Note Card
+
+            // Analysis Card
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: const Color(0xFF1E1420), // Dark reddish/purple tint
+                color: const Color(0xFF1E1420),
                 borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: Colors.pinkAccent.withOpacity(0.1)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Trader\'s Note',
-                    style: TextStyle(
-                      color: Colors.pinkAccent,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                    ),
+                  Row(
+                    children: [
+                      const Icon(Icons.analytics_outlined,
+                          color: Colors.pinkAccent, size: 20),
+                      const SizedBox(width: 8),
+                      const Text(
+                        'Trader\'s Note',
+                        style: TextStyle(
+                          color: Colors.pinkAccent,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 12),
                   Text(
-                    'Analysis for $symbol...',
+                    isUp
+                        ? '$symbol is showing strong bullish momentum today with a ${quote?.percentChange.toStringAsFixed(2)}% gain. The volume profile suggests active participation.'
+                        : '$symbol is under selling pressure today, down by ${quote?.percentChange.abs().toStringAsFixed(2)}%. Monitor the support levels near ₹${quote?.lowPrice.toStringAsFixed(2)}.',
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.6),
+                      color: Colors.white.withOpacity(0.7),
                       fontSize: 14,
+                      height: 1.5,
                     ),
                   ),
                 ],
@@ -207,8 +198,9 @@ class StockDetailScreen extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: const Color(0xFF161B22),
+        color: AppColors.bgDarkCard,
         borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
       ),
       child: child,
     );
@@ -232,23 +224,68 @@ class StockDetailScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildRangeText(String value) {
-    return Text(value,
-        style: const TextStyle(color: AppColors.textSecondary, fontSize: 12));
-  }
+  Widget _buildRangeIndicator(BuildContext context) {
+    final range = quote?.fiftyTwoWeekRange.split('-') ?? [];
+    if (range.length < 2) {
+      return const Text('Range data unavailable',
+          style: TextStyle(color: Colors.white24, fontSize: 12));
+    }
 
-  Widget _buildQtyItem(String label, String value, Color color) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    final low = double.tryParse(range[0].replaceAll(',', '').trim()) ?? 0.0;
+    final high = double.tryParse(range[1].replaceAll(',', '').trim()) ?? 0.0;
+    final current = quote?.currentPrice ?? 0.0;
+
+    double progress = 0.0;
+    if (high > low) {
+      progress = (current - low) / (high - low);
+      progress = progress.clamp(0.0, 1.0);
+    }
+
+    return Column(
       children: [
-        Text(label, style: const TextStyle(color: Colors.white, fontSize: 14)),
-        Text(value,
-            style: TextStyle(
-              color: color,
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            )),
+        Stack(
+          children: [
+            Container(
+              height: 6,
+              decoration: BoxDecoration(
+                color: Colors.white10,
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+            FractionallySizedBox(
+              widthFactor: progress,
+              child: Container(
+                height: 6,
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [AppColors.neonPurple, AppColors.neonBlue],
+                  ),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text('₹${low.toStringAsFixed(2)}',
+                style: const TextStyle(
+                    color: AppColors.textSecondary, fontSize: 11)),
+            Text('₹${high.toStringAsFixed(2)}',
+                style: const TextStyle(
+                    color: AppColors.textSecondary, fontSize: 11)),
+          ],
+        ),
       ],
     );
+  }
+
+  String _formatLargeNumber(double val) {
+    if (val >= 10000000) return '${(val / 10000000).toStringAsFixed(2)} Cr';
+    if (val >= 100000) return '${(val / 100000).toStringAsFixed(2)} L';
+    if (val >= 1000) return '${(val / 1000).toStringAsFixed(1)} K';
+    return val.toStringAsFixed(0);
   }
 }

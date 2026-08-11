@@ -10,6 +10,8 @@ import '../../core/router/auth_state.dart';
 import '../../core/network/api_client.dart';
 import '../../core/models/trust_box_item.dart';
 import '../../core/providers/notification_providers.dart';
+import '../../core/widgets/banner_ad_widget.dart';
+import '../profile/profile_provider.dart';
 
 class NiftyTipsScreen extends ConsumerStatefulWidget {
   const NiftyTipsScreen({super.key});
@@ -37,6 +39,8 @@ class _TipsScreenState extends ConsumerState<NiftyTipsScreen> {
   Widget build(BuildContext context) {
     final authState = ref.watch(authControllerProvider);
     final isAdmin = authState.isAdmin;
+    final userAsync = ref.watch(userProvider);
+    final isPremium = userAsync.value?.isPremium ?? false;
 
     return Scaffold(
       backgroundColor: AppColors.bgDark,
@@ -120,6 +124,10 @@ class _TipsScreenState extends ConsumerState<NiftyTipsScreen> {
               },
             ),
           ),
+          if (!isPremium) ...[
+            const BannerAdWidget(),
+            const SizedBox(height: 8),
+          ],
           _buildAdminInput(isAdmin),
         ],
       ),

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/quote.dart';
 import '../models/tip.dart';
@@ -11,8 +12,35 @@ import '../config/env_config.dart';
 import 'api_client.dart';
 
 class MarketDataService {
-  final Dio _dio = Dio();
+  final Dio _dio = Dio(BaseOptions(
+    headers: {
+      'User-Agent':
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+    },
+  ));
   final ApiClient _apiClient = ApiClient.instance;
+
+  Map<String, String>? _symbolMap;
+
+  Future<void> _ensureSymbolMapLoaded() async {
+    if (_symbolMap != null) return;
+    try {
+      final data = await rootBundle.loadString('assets/data/nse_symbol.csv');
+      final lines = data.split('\n');
+      final map = <String, String>{};
+
+      for (var line in lines) {
+        final tokens = line.split(',');
+        if (tokens.length >= 3 && tokens[0].trim() != 'Token') {
+          map[tokens[1].trim().toUpperCase()] = tokens[2].trim();
+        }
+      }
+      _symbolMap = map;
+    } catch (e) {
+      print('Error loading nse_symbol.csv: $e');
+      _symbolMap = {};
+    }
+  }
 
   Future<List<IpoItem>> fetchIpos(String status) async {
     try {
@@ -167,7 +195,13 @@ class MarketDataService {
 
       final response = await _dio.get(url);
       if (response.statusCode == 200 && response.data != null) {
-        final quote = Quote.fromYahooJson(response.data, symbol);
+        var quote = Quote.fromYahooJson(response.data, symbol);
+        await _ensureSymbolMapLoaded();
+        final lookupSymbol = symbol.toUpperCase().replaceAll('.NS', '').trim();
+        final csvName = _symbolMap?[lookupSymbol];
+        if (csvName != null) {
+          quote = quote.copyWith(companyName: csvName);
+        }
         await prefs.setString(cacheKey, json.encode(quote.toJson()));
         return quote;
       }
@@ -185,6 +219,57 @@ class MarketDataService {
     }
 
     return null;
+  }
+
+  Future<List<Quote>> fetchQuotesBatch(List<String> symbols) async {
+    if (symbols.isEmpty) return [];
+
+    final List<Quote> allQuotes = [];
+    const int chunkSize = 50;
+
+    for (var i = 0; i < symbols.length; i += chunkSize) {
+      try {
+        final end =
+            (i + chunkSize < symbols.length) ? i + chunkSize : symbols.length;
+        final chunk = symbols.sublist(i, end);
+
+        final formattedSymbols = chunk
+            .map((s) => s.startsWith('^') ? s : '${s.trim().toUpperCase()}.NS')
+            .join(',');
+
+        // Using query2 which is often less restricted for certain regions
+        final url =
+            'https://query2.finance.yahoo.com/v7/finance/quote?symbols=${formattedSymbols}';
+
+        final response = await _dio.get(url,
+            options: Options(headers: {
+              'User-Agent':
+                  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+            }));
+
+        if (response.statusCode == 200 && response.data != null) {
+          final List<dynamic> result = response.data['quoteResponse']['result'];
+          final chunkQuotes =
+              result.map((json) => Quote.fromYahooQuoteJson(json)).toList();
+          allQuotes.addAll(chunkQuotes);
+        }
+      } catch (e) {
+        print('Error fetching chunk starting at $i: $e');
+      }
+
+      if (symbols.length > chunkSize) {
+        await Future.delayed(const Duration(milliseconds: 500));
+      }
+    }
+
+    if (allQuotes.isEmpty) return [];
+
+    await _ensureSymbolMapLoaded();
+    return allQuotes.map((q) {
+      final lookupSymbol = q.symbol.toUpperCase().replaceAll('.NS', '').trim();
+      final csvName = _symbolMap?[lookupSymbol];
+      return csvName != null ? q.copyWith(companyName: csvName) : q;
+    }).toList();
   }
 
   Future<List<StockItem>> searchSymbols(String query) async {
@@ -349,6 +434,35 @@ class MarketDataService {
     } catch (e) {
       print('Error deleting IPO from Firestore: $e');
       rethrow;
+    }
+  }
+
+  Future<List<String>> getAllEquitySymbols() async {
+    try {
+      final data = await rootBundle.loadString('assets/data/nse_symbol.csv');
+      final lines = data.split('\n');
+      final symbols = <String>[];
+
+      for (var line in lines) {
+        final tokens = line.split(',');
+        if (tokens.length >= 2 && tokens[0].trim() != 'Token') {
+          final symbol = tokens[1].trim().toUpperCase();
+          // Stricter filtering for real equities:
+          // Alphabetic only, max 10 chars, no special chars
+          if (RegExp(r'^[A-Z]{1,10}$').hasMatch(symbol) &&
+              !symbol.startsWith('NIFTY') &&
+              !symbol.startsWith('INDIAVIX')) {
+            symbols.add(symbol);
+          }
+        }
+      }
+
+      // Let's take a balanced number. 500 is usually enough to find top gainers
+      // without hitting rate limits too hard.
+      return symbols.take(500).toList();
+    } catch (e) {
+      print('Error getting equity symbols: $e');
+      return [];
     }
   }
 }

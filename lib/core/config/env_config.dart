@@ -28,13 +28,13 @@ class EnvConfig {
   static const angelClientCode = String.fromEnvironment('ANGEL_CLIENT_CODE');
   static const angelPassword = String.fromEnvironment('ANGEL_PASSWORD');
 
-  static const marketApiKey = String.fromEnvironment('MARKET_API_KEY');
-  static const marketauxApiKey = String.fromEnvironment('MARKETAUX_API_KEY');
+  static const marketApiKey = 'e009ec94245f4a46aada1d507f9fa19b';
+  static const marketauxApiKey = 'mKxdCI8NB4V7dge0GF7uH9uwQBWW0sg39SwyGlyp';
 
   static const upstoxAccessToken = String.fromEnvironment(
     'UPSTOX_ACCESS_TOKEN',
     defaultValue:
-        'eyJ0eXAiOiJKV1QiLCJrZXlfaWQiOiJza192MS4wIiwiYWxnIjoiSFMyNTYifQ.eyJzdWIiOiIyS0NEUFoiLCJqdGkiOiI2YTYzMGYwMTAwOWUzYzAyMzBkYWI2M2IiLCJpc011bHRpQ2xpZW50IjpmYWxzZSwiaXNQbHVzUGxhbiI6ZmFsc2UsImlhdCI6MTc4NDg3NjgwMSwiaXNzIjoidWRhcGktZ2F0ZXdheS1zZXJ2aWNlIiwiZXhwIjoxNzg0OTMwNDAwfQ.sKtxs1doYA1E9WTVlp6aMithJpNgWaScHqshxlu2zzw',
+        'eyJ0eXAiOiJKV1QiLCJrZXlfaWQiOiJza192MS4wIiwiYWxnIjoiSFMyNTYifQ.eyJzdWIiOiIyS0NEUFoiLCJqdGkiOiI2YTdhZGE3MGMzYjM3ZjdhYThiMWY2MGUiLCJpc011bHRpQ2xpZW50IjpmYWxzZSwiaXNQbHVzUGxhbiI6ZmFsc2UsImlzRXh0ZW5kZWQiOnRydWUsImlhdCI6MTc4NjQzNjIwOCwiaXNzIjoidWRhcGktZ2F0ZXdheS1zZXJ2aWNlIiwiZXhwIjoxODE4MDIxNjAwfQ.X3jVdVlJ3QhhpYrMvRrQZjR5ZseD10e12BGVI1Rj7VE',
   );
 
   // Static content URLs (safe to keep as-is, they're public pages)

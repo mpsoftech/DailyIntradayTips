@@ -1,7 +1,7 @@
 name: dit_flutter
 description: "Daily Intraday Tips (DIT)"
 publish_to: 'none'
-version: 1.8.9+150
+version: 1.9.0+151
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
