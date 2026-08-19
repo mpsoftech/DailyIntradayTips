@@ -1,6 +1,7 @@
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -76,7 +77,7 @@ class _TipsScreenState extends ConsumerState<NiftyTipsScreen> {
       floatingActionButton: isAdmin
           ? null
           : Padding(
-              padding: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.only(bottom: 60),
               child: FloatingActionButton(
                 onPressed: () async {
                   const message =
@@ -89,7 +90,8 @@ class _TipsScreenState extends ConsumerState<NiftyTipsScreen> {
                   }
                 },
                 backgroundColor: const Color(0xFF25D366),
-                child: const Icon(Icons.chat, color: Colors.white),
+                child: const FaIcon(FontAwesomeIcons.whatsapp,
+                    color: Colors.white),
               ),
             ),
       body: Column(

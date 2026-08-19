@@ -1,5 +1,7 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart'
+    show AsyncValue, StreamProvider;
+import 'package:flutter_riverpod/legacy.dart';
 import '../network/api_client.dart';
 
 final adminNotificationsCountProvider = StreamProvider<int>((ref) {

@@ -391,6 +391,36 @@ class MarketDataService {
 
   // --- Firestore IPO Management ---
 
+  Future<List<IpoItem>> fetchGoodIposFromFirestore() async {
+    try {
+      final snapshot = await _apiClient.collection('GoodIPOs').get();
+      return snapshot.docs
+          .map((doc) => IpoItem.fromJson(doc.data() as Map<String, dynamic>))
+          .toList();
+    } catch (e) {
+      print('Error fetching Good IPOs: $e');
+      return [];
+    }
+  }
+
+  Future<void> saveGoodIpoToFirestore(IpoItem ipo) async {
+    try {
+      await _apiClient.collection('GoodIPOs').doc(ipo.id).set(ipo.toJson());
+    } catch (e) {
+      print('Error saving Good IPO: $e');
+      rethrow;
+    }
+  }
+
+  Future<void> deleteGoodIpoFromFirestore(String id) async {
+    try {
+      await _apiClient.collection('GoodIPOs').doc(id).delete();
+    } catch (e) {
+      print('Error deleting Good IPO: $e');
+      rethrow;
+    }
+  }
+
   Future<List<IpoItem>> fetchIposFromFirestore(String status) async {
     try {
       final snapshot = await _apiClient

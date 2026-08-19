@@ -251,24 +251,28 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
                 aspectRatio: 16 / 9,
                 child: Stack(
                   children: [
-                    Image.network(
-                      item.imgUrl!,
-                      width: double.infinity,
-                      height: double.infinity,
-                      fit: BoxFit.cover,
-                      loadingBuilder: (context, child, loadingProgress) {
-                        if (loadingProgress == null) return child;
-                        return Container(
+                    GestureDetector(
+                      onTap: () => _viewImage(item.imgUrl!),
+                      child: Image.network(
+                        item.imgUrl!,
+                        width: double.infinity,
+                        height: double.infinity,
+                        fit: BoxFit.cover,
+                        loadingBuilder: (context, child, loadingProgress) {
+                          if (loadingProgress == null) return child;
+                          return Container(
+                            color: Colors.white.withValues(alpha: 0.05),
+                            child: const Center(
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2)),
+                          );
+                        },
+                        errorBuilder: (_, __, ___) => Container(
                           color: Colors.white.withValues(alpha: 0.05),
                           child: const Center(
-                              child: CircularProgressIndicator(strokeWidth: 2)),
-                        );
-                      },
-                      errorBuilder: (_, __, ___) => Container(
-                        color: Colors.white.withValues(alpha: 0.05),
-                        child: const Center(
-                            child:
-                                Icon(Icons.broken_image, color: Colors.grey)),
+                              child:
+                                  Icon(Icons.broken_image, color: Colors.grey)),
+                        ),
                       ),
                     ),
                     Positioned(
@@ -611,6 +615,35 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
             child: const Text('Delete', style: TextStyle(color: AppColors.red)),
           ),
         ],
+      ),
+    );
+  }
+
+  void _viewImage(String url) {
+    showDialog(
+      context: context,
+      builder: (context) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: EdgeInsets.zero,
+        child: Stack(
+          children: [
+            InteractiveViewer(
+              minScale: 0.5,
+              maxScale: 4.0,
+              child: Center(
+                child: Image.network(url),
+              ),
+            ),
+            Positioned(
+              top: 40,
+              right: 20,
+              child: IconButton(
+                icon: const Icon(Icons.close, color: Colors.white, size: 30),
+                onPressed: () => Navigator.pop(context),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

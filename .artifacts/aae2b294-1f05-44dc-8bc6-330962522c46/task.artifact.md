@@ -1,0 +1,4 @@
+- [x] Add `font_awesome_flutter` to `pubspec.yaml`
+- [x] Run `flutter pub get`
+- [x] Update `NiftyTipsScreen` to use WhatsApp icon
+- [x] Verify changes

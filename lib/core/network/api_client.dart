@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:dio/dio.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import '../config/env_config.dart';
@@ -19,14 +20,58 @@ class ApiClient {
       LogInterceptor(requestBody: true, responseBody: true),
     );
     _firestore = FirebaseFirestore.instance;
+    _functions = FirebaseFunctions.instance;
   }
 
   static final ApiClient instance = ApiClient._internal();
   late final Dio _dio;
   late final FirebaseFirestore _firestore;
+  late final FirebaseFunctions _functions;
 
   Dio get dio => _dio;
   FirebaseFirestore get firestore => _firestore;
+  FirebaseFunctions get functions => _functions;
+
+  // Razorpay Standard Payments (Cloud Functions)
+  Future<Map<String, dynamic>> createOrder(String uid, String plan) async {
+    final result = await _functions.httpsCallable('createorder').call({
+      'uid': uid,
+      'plan': plan,
+      'root': EnvConfig.firebaseRoot,
+    });
+    return Map<String, dynamic>.from(result.data as Map);
+  }
+
+  Future<void> verifyPayment({
+    required String orderId,
+    required String paymentId,
+    required String signature,
+  }) async {
+    await _functions.httpsCallable('verifypayment').call({
+      'orderId': orderId,
+      'paymentId': paymentId,
+      'signature': signature,
+      'root': EnvConfig.firebaseRoot,
+    });
+  }
+
+  // IPO Management (Cloud Functions)
+  Future<Map<String, dynamic>> syncIpoData() async {
+    final result = await _functions.httpsCallable('syncipodata').call({
+      'root': EnvConfig.firebaseRoot,
+    });
+    return Map<String, dynamic>.from(result.data as Map);
+  }
+
+  Future<void> updateIpoManual(String ipoId, Map<String, dynamic> data,
+      {String? adminUid}) async {
+    await _functions.httpsCallable('updateipomanual').call({
+      'ipoId': ipoId,
+      'data': data,
+      'root': EnvConfig.firebaseRoot,
+      'adminUid': adminUid,
+    });
+  }
 
   // Firestore Helpers
   CollectionReference collection(String path) => _firestore
@@ -64,9 +109,11 @@ class ApiClient {
     return collection('TrustBox')
         .orderBy('date', descending: true)
         .snapshots()
-        .map((snapshot) => snapshot.docs
-            .map((doc) => doc.data() as Map<String, dynamic>)
-            .toList());
+        .map(
+          (snapshot) => snapshot.docs
+              .map((doc) => doc.data() as Map<String, dynamic>)
+              .toList(),
+        );
   }
 
   Future<void> saveTrustBoxItem(Map<String, dynamic> item) async {
@@ -95,9 +142,11 @@ class ApiClient {
     return collection('NiftyTips')
         .orderBy('date', descending: true)
         .snapshots()
-        .map((snapshot) => snapshot.docs
-            .map((doc) => doc.data() as Map<String, dynamic>)
-            .toList());
+        .map(
+          (snapshot) => snapshot.docs
+              .map((doc) => doc.data() as Map<String, dynamic>)
+              .toList(),
+        );
   }
 
   Future<void> saveSpecialTipsReviewItem(Map<String, dynamic> item) async {
@@ -119,9 +168,11 @@ class ApiClient {
 
   // User Management
   Stream<List<Map<String, dynamic>>> getUsersStream() {
-    return collection('Users').snapshots().map((snapshot) => snapshot.docs
-        .map((doc) => doc.data() as Map<String, dynamic>)
-        .toList());
+    return collection('Users').snapshots().map(
+          (snapshot) => snapshot.docs
+              .map((doc) => doc.data() as Map<String, dynamic>)
+              .toList(),
+        );
   }
 
   Future<void> updateUser(Map<String, dynamic> userData) async {
@@ -131,16 +182,21 @@ class ApiClient {
   }
 
   Future<void> updateUserLastActive(String uid) async {
-    await collection('Users').doc(uid).set(
-        {'lastActive': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+    await collection('Users').doc(uid).set({
+      'lastActive': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
   }
 
   Future<void> deleteUser(String uid) async {
     await collection('Users').doc(uid).delete();
   }
 
-  Future<void> updateUserCoins(String uid, int coinsChange,
-      {bool updateSpin = false, bool updateDaily = false}) async {
+  Future<void> updateUserCoins(
+    String uid,
+    int coinsChange, {
+    bool updateSpin = false,
+    bool updateDaily = false,
+  }) async {
     final Map<String, dynamic> updates = {
       'coins': FieldValue.increment(coinsChange),
     };
@@ -158,9 +214,11 @@ class ApiClient {
     return collection(category)
         .orderBy('date', descending: true)
         .snapshots()
-        .map((snapshot) => snapshot.docs
-            .map((doc) => doc.data() as Map<String, dynamic>)
-            .toList());
+        .map(
+          (snapshot) => snapshot.docs
+              .map((doc) => doc.data() as Map<String, dynamic>)
+              .toList(),
+        );
   }
 
   Future<void> saveNewsItem(String category, Map<String, dynamic> item) async {
@@ -169,7 +227,10 @@ class ApiClient {
   }
 
   Future<void> deleteNewsItem(
-      String category, String id, String? imageUrl) async {
+    String category,
+    String id,
+    String? imageUrl,
+  ) async {
     await collection(category).doc(id).delete();
     if (imageUrl != null && imageUrl.isNotEmpty) {
       try {

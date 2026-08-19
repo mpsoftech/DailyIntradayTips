@@ -54,4 +54,9 @@ class EnvConfig {
   ];
 
   static const primaryWhatsAppNumber = '916354504775';
+
+  static const razorpayKeyId = String.fromEnvironment(
+    'RAZORPAY_KEY_ID',
+    defaultValue: 'rzp_test_TQVEaZxF2SbIhb',
+  );
 }

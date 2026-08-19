@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../core/network/api_client.dart';
 import '../profile/profile_provider.dart';

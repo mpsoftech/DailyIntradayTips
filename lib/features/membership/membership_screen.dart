@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import '../../core/network/api_client.dart' show ApiClient;
 import '../../core/theme/app_colors.dart';
 import '../profile/profile_provider.dart';
 import 'membership_provider.dart';
@@ -20,6 +21,7 @@ class _MembershipScreenState extends ConsumerState<MembershipScreen> {
   Widget build(BuildContext context) {
     final pendingRequest = ref.watch(pendingMembershipRequestProvider);
     final userAsync = ref.watch(userProvider);
+    final activeSubAsync = ref.watch(userSubscriptionProvider);
 
     return Scaffold(
       backgroundColor: AppColors.bgDark,
@@ -38,7 +40,12 @@ class _MembershipScreenState extends ConsumerState<MembershipScreen> {
 
                     // Active Membership Info
                     if (user != null && user.isPremium)
-                      _buildActiveMembershipCard(user),
+                      activeSubAsync.when(
+                        data: (sub) => _buildActiveMembershipCard(user, sub),
+                        loading: () => _buildActiveMembershipCard(user, null),
+                        error: (_, __) =>
+                            _buildActiveMembershipCard(user, null),
+                      ),
 
                     // Pending Request Info
                     if (user == null || !user.isPremium)
@@ -52,19 +59,25 @@ class _MembershipScreenState extends ConsumerState<MembershipScreen> {
                               color: AppColors.neonGold.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(16),
                               border: Border.all(
-                                  color: AppColors.neonGold
-                                      .withValues(alpha: 0.3)),
+                                color: AppColors.neonGold.withValues(
+                                  alpha: 0.3,
+                                ),
+                              ),
                             ),
                             child: Row(
                               children: [
-                                const Icon(Icons.info_outline_rounded,
-                                    color: AppColors.neonGold),
+                                const Icon(
+                                  Icons.info_outline_rounded,
+                                  color: AppColors.neonGold,
+                                ),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Text(
                                     'You have a pending upgrade request for ${request.planName}. Please wait for admin approval.',
                                     style: const TextStyle(
-                                        color: Colors.white, fontSize: 13),
+                                      color: Colors.white,
+                                      fontSize: 13,
+                                    ),
                                   ),
                                 ),
                               ],
@@ -117,13 +130,17 @@ class _MembershipScreenState extends ConsumerState<MembershipScreen> {
     );
   }
 
-  Widget _buildActiveMembershipCard(user) {
+  Widget _buildActiveMembershipCard(user, Map<String, dynamic>? subscription) {
     final bool isAdmin = user.status.toLowerCase() == 'admin';
     final expiryStr = isAdmin
         ? 'Admin Access'
         : (user.expiryDate != null
             ? DateFormat('MMM dd, yyyy').format(user.expiryDate!)
             : 'Active');
+
+    final String status =
+        subscription?['status'] ?? (isAdmin ? 'Permanent' : 'Premium Active');
+    final String subId = subscription?['subscriptionId'] ?? '';
 
     return Container(
       margin: const EdgeInsets.only(bottom: 32),
@@ -132,7 +149,7 @@ class _MembershipScreenState extends ConsumerState<MembershipScreen> {
         gradient: LinearGradient(
           colors: [
             AppColors.neonPurple.withValues(alpha: 0.2),
-            AppColors.bgDarkCard
+            AppColors.bgDarkCard,
           ],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -142,19 +159,40 @@ class _MembershipScreenState extends ConsumerState<MembershipScreen> {
       ),
       child: Column(
         children: [
-          const Icon(Icons.workspace_premium,
-              color: AppColors.neonPurple, size: 48),
+          const Icon(
+            Icons.workspace_premium,
+            color: AppColors.neonPurple,
+            size: 48,
+          ),
           const SizedBox(height: 16),
           Text(
             '${user.plan.toUpperCase()} Member',
             style: const TextStyle(
-                color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold),
+              color: Colors.white,
+              fontSize: 24,
+              fontWeight: FontWeight.bold,
+            ),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Your premium subscription is active',
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 14),
+          Text(
+            isAdmin
+                ? 'You have permanent admin access'
+                : 'Your premium subscription is $status',
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 14,
+            ),
           ),
+          if (subId.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              'ID: $subId',
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.3),
+                fontSize: 10,
+              ),
+            ),
+          ],
           const SizedBox(height: 24),
           const Divider(color: Colors.white10),
           const SizedBox(height: 16),
@@ -167,14 +205,21 @@ class _MembershipScreenState extends ConsumerState<MembershipScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Membership Status',
-                    style: TextStyle(
-                        color: AppColors.textSecondary, fontSize: 14)),
-                Text(isAdmin ? 'Permanent' : 'Premium Active',
-                    style: const TextStyle(
-                        color: AppColors.neonGreen,
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold)),
+                const Text(
+                  'Membership Status',
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 14,
+                  ),
+                ),
+                Text(
+                  status.toUpperCase(),
+                  style: const TextStyle(
+                    color: AppColors.neonGreen,
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ],
             ),
           ),
@@ -188,17 +233,31 @@ class _MembershipScreenState extends ConsumerState<MembershipScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Valid Until',
-                    style: TextStyle(
-                        color: AppColors.textSecondary, fontSize: 14)),
-                Text(expiryStr,
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold)),
+                const Text(
+                  'Valid Until',
+                  style: TextStyle(
+                    color: AppColors.textSecondary,
+                    fontSize: 14,
+                  ),
+                ),
+                Text(
+                  expiryStr,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ],
             ),
           ),
+          if (status == 'active' || status == 'completed') ...[
+            const SizedBox(height: 24),
+            const Text(
+              'This is a one-time plan. No auto-renewal.',
+              style: TextStyle(color: AppColors.textSecondary, fontSize: 12),
+            ),
+          ],
         ],
       ),
     );
@@ -233,8 +292,11 @@ class _MembershipScreenState extends ConsumerState<MembershipScreen> {
             color: Colors.white.withValues(alpha: 0.05),
             shape: BoxShape.circle,
           ),
-          child: const Icon(Icons.notifications_none_rounded,
-              color: Colors.white, size: 24),
+          child: const Icon(
+            Icons.notifications_none_rounded,
+            color: Colors.white,
+            size: 24,
+          ),
         ),
       ],
     );
@@ -250,11 +312,19 @@ class _MembershipScreenState extends ConsumerState<MembershipScreen> {
       child: Row(
         children: [
           Expanded(
-              child: _buildToggleItem('Monthly Plan', _isMonthly,
-                  () => setState(() => _isMonthly = true))),
+            child: _buildToggleItem(
+              'Monthly Plan',
+              _isMonthly,
+              () => setState(() => _isMonthly = true),
+            ),
+          ),
           Expanded(
-              child: _buildToggleItem('Annual Plan', !_isMonthly,
-                  () => setState(() => _isMonthly = false))),
+            child: _buildToggleItem(
+              'Annual Plan',
+              !_isMonthly,
+              () => setState(() => _isMonthly = false),
+            ),
+          ),
         ],
       ),
     );
@@ -336,7 +406,9 @@ class _MembershipScreenState extends ConsumerState<MembershipScreen> {
             color: AppColors.bgDarkCard.withValues(alpha: 0.5),
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
-                color: themeColor.withValues(alpha: 0.4), width: 1.5),
+              color: themeColor.withValues(alpha: 0.4),
+              width: 1.5,
+            ),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -349,9 +421,10 @@ class _MembershipScreenState extends ConsumerState<MembershipScreen> {
                   Text(
                     title,
                     style: TextStyle(
-                        color: themeColor,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14),
+                      color: themeColor,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 14,
+                    ),
                   ),
                 ],
               ),
@@ -359,39 +432,49 @@ class _MembershipScreenState extends ConsumerState<MembershipScreen> {
               Text(
                 price,
                 style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 32,
-                    fontWeight: FontWeight.bold),
+                  color: Colors.white,
+                  fontSize: 32,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
               Text(
                 period,
                 style: const TextStyle(
-                    color: AppColors.textSecondary, fontSize: 13),
+                  color: AppColors.textSecondary,
+                  fontSize: 13,
+                ),
               ),
               const SizedBox(height: 4),
               Text(
                 subtext,
                 style: TextStyle(
-                    color: themeColor.withValues(alpha: 0.6), fontSize: 11),
+                  color: themeColor.withValues(alpha: 0.6),
+                  fontSize: 11,
+                ),
               ),
               const SizedBox(height: 20),
-              ...features.map((f) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(Icons.check, color: themeColor, size: 14),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            f,
-                            style: const TextStyle(
-                                color: Colors.white, fontSize: 12, height: 1.3),
+              ...features.map(
+                (f) => Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.check, color: themeColor, size: 14),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          f,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            height: 1.3,
                           ),
                         ),
-                      ],
-                    ),
-                  )),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
               const SizedBox(height: 12),
               GestureDetector(
                 onTap: () => PaymentDialog.show(context, title, price),
@@ -407,9 +490,10 @@ class _MembershipScreenState extends ConsumerState<MembershipScreen> {
                     buttonText,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13),
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
                   ),
                 ),
               ),
@@ -423,8 +507,10 @@ class _MembershipScreenState extends ConsumerState<MembershipScreen> {
             right: 0,
             child: Center(
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.neonPurple,
                   borderRadius: BorderRadius.circular(12),
@@ -432,9 +518,10 @@ class _MembershipScreenState extends ConsumerState<MembershipScreen> {
                 child: const Text(
                   'Most Popular',
                   style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                      fontWeight: FontWeight.bold),
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
               ),
             ),

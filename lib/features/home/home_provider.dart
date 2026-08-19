@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
 import '../../core/models/quote.dart';
 import '../../core/models/tip.dart';
 import '../../core/network/market_data_service.dart';

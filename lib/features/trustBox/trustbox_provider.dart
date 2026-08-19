@@ -1,4 +1,5 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart';
+
 import '../../core/models/trust_box_item.dart';
 import '../../core/network/api_client.dart';
 
@@ -76,15 +77,20 @@ class TrustBoxState {
   double get totalProfit {
     double total = 0;
     for (var item in filteredItems) {
+      final amountStr = item.message
+          .replaceAll(',', '')
+          .replaceAll('+', '')
+          .replaceAll('-', '')
+          .replaceAll('₹', '')
+          .trim();
+      final amount = double.tryParse(amountStr) ?? 0;
+
       if (item.status.contains('Profit') ||
           item.status.contains('Options') ||
           item.status == 'Intraday') {
-        final amountStr = item.message
-            .replaceAll(',', '')
-            .replaceAll('+', '')
-            .replaceAll('₹', '')
-            .trim();
-        total += double.tryParse(amountStr) ?? 0;
+        total += amount;
+      } else if (item.status.contains('Loss')) {
+        total -= amount;
       }
     }
     return total;

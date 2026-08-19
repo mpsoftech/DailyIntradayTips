@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:workmanager/workmanager.dart';
 import '../network/market_data_service.dart';
 
@@ -29,6 +30,7 @@ class BackgroundService {
   static const String taskName = "com.mpcreative.dit.ipo_gmp_task";
 
   static Future<void> init() async {
+    if (kIsWeb) return;
     await Workmanager().initialize(
       callbackDispatcher,
       isInDebugMode: true, // Set to false in production
@@ -36,6 +38,7 @@ class BackgroundService {
   }
 
   static Future<void> scheduleIpoUpdate() async {
+    if (kIsWeb) return;
     await Workmanager().registerPeriodicTask(
       "1",
       taskName,

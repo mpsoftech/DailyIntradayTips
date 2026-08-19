@@ -7,14 +7,17 @@ class NotificationService {
   static final NotificationService instance = NotificationService._internal();
   NotificationService._internal();
 
-  final FirebaseMessaging _messaging = FirebaseMessaging.instance;
-  final FlutterLocalNotificationsPlugin _localNotifications =
-      FlutterLocalNotificationsPlugin();
+  FirebaseMessaging get _messaging => FirebaseMessaging.instance;
+  late final FlutterLocalNotificationsPlugin _localNotifications;
 
   final _messageController = StreamController<RemoteMessage>.broadcast();
   Stream<RemoteMessage> get messageStream => _messageController.stream;
 
   Future<void> init() async {
+    if (kIsWeb) return;
+
+    _localNotifications = FlutterLocalNotificationsPlugin();
+
     // 1. Request Permission
     NotificationSettings settings = await _messaging.requestPermission(
       alert: true,
@@ -80,6 +83,7 @@ class NotificationService {
   }
 
   Future<void> subscribeToTopic(String topic) async {
+    if (kIsWeb) return;
     try {
       await _messaging.subscribeToTopic(topic);
       if (kDebugMode) print('Subscribed to topic: $topic');
@@ -89,6 +93,7 @@ class NotificationService {
   }
 
   Future<void> unsubscribeFromTopic(String topic) async {
+    if (kIsWeb) return;
     try {
       await _messaging.unsubscribeFromTopic(topic);
       if (kDebugMode) print('Unsubscribed from topic: $topic');

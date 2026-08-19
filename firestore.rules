@@ -54,6 +54,20 @@ service cloud.firestore {
         allow update, delete: if isAdmin(root);
       }
 
+      // Subscriptions: Users can read their own, Admins see all
+      match /Subscriptions/{subId} {
+        allow read: if request.auth != null && (resource.data.userId == request.auth.uid || isAdmin(root));
+        allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+        allow update, delete: if isAdmin(root);
+      }
+
+      // Payments: Users can read their own, Admins see all
+      match /Payments/{paymentId} {
+        allow read: if request.auth != null && (resource.data.userId == request.auth.uid || isAdmin(root));
+        allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
+        allow update, delete: if isAdmin(root);
+      }
+
       // Admin Stats: Admin only
       match /AdminStats/{docId} {
         allow read, write: if isAdmin(root);

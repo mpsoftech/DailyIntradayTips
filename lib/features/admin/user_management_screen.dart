@@ -290,6 +290,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
       case 'platinum':
         color = Colors.cyanAccent;
         break;
+      case 'gold':
       case 'premium':
         color = AppColors.neonGold;
         break;
@@ -370,7 +371,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                 const SizedBox(height: 16),
                 _buildFieldLabel('Plan Type'),
                 _buildDropdown(
-                  ['free', 'premium', 'platinum'],
+                  ['free', 'gold', 'platinum', 'premium'],
                   selectedPlan,
                   (val) => setDialogState(() => selectedPlan = val!),
                 ),
@@ -489,6 +490,10 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
 
   Widget _buildDropdown(
       List<String> options, String current, Function(String?) onChanged) {
+    // Ensure current value exists in options to prevent crash
+    final String safeValue =
+        options.contains(current) ? current : options.first;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: BoxDecoration(
@@ -497,7 +502,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
       ),
       child: DropdownButtonHideUnderline(
         child: DropdownButton<String>(
-          value: current,
+          value: safeValue,
           dropdownColor: AppColors.bgDarkCard,
           icon: const Icon(Icons.arrow_drop_down, color: Colors.white70),
           isExpanded: true,

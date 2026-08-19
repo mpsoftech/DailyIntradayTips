@@ -1,7 +1,8 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../core/models/ipo_item.dart';
-import '../../core/network/market_data_service.dart';
+import '../../core/network/api_client.dart';
 import '../../core/theme/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../home/home_provider.dart';
@@ -17,25 +18,72 @@ class IpoManagementScreen extends ConsumerStatefulWidget {
 class _IpoManagementScreenState extends ConsumerState<IpoManagementScreen> {
   bool _isLoading = false;
   List<IpoItem> _ipos = [];
+  List<IpoItem> _goodIpos = [];
+  String _searchQuery = '';
+  String _statusFilter = 'All';
+  Map<String, dynamic>? _syncStats;
 
   @override
   void initState() {
     super.initState();
     _loadIpos();
+    _loadSyncStats();
   }
 
   Future<void> _loadIpos() async {
     setState(() => _isLoading = true);
     final service = ref.read(marketDataServiceProvider);
-    final results = await service.getAllIposFromFirestore();
+
+    // Fetch from both collections
+    final allActiveResults = await service.getAllIposFromFirestore();
+    _goodIpos = await service.fetchGoodIposFromFirestore();
+
+    // Merge logic: Map to keep track of combined results by ID
+    final Map<String, IpoItem> mergedMap = {};
+
+    // 1. Add all from main collection
+    for (var ipo in allActiveResults) {
+      mergedMap[ipo.id] = ipo;
+    }
+
+    // 2. Add all from Good collection (ensures they stay visible even if deleted from main)
+    for (var ipo in _goodIpos) {
+      // If it exists in main, ensure isGoodIpo is true.
+      // If it DOESN'T exist in main, add it from the Good collection.
+      mergedMap[ipo.id] = ipo.copyWith(isGoodIpo: true);
+    }
+
     setState(() {
-      _ipos = results;
+      _ipos = mergedMap.values.toList();
       _isLoading = false;
     });
   }
 
+  Future<void> _loadSyncStats() async {
+    final snapshot = await ApiClient.instance.doc('AdminStats/ipoSync').get();
+    if (snapshot.exists) {
+      setState(() => _syncStats = snapshot.data() as Map<String, dynamic>);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final filtered = _statusFilter == 'Good' ? _goodIpos : _ipos;
+    final filteredIpos = filtered.where((ipo) {
+      final matchesSearch =
+          ipo.name.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+              ipo.symbol.toLowerCase().contains(_searchQuery.toLowerCase());
+      bool matchesStatus = false;
+      if (_statusFilter == 'All') {
+        matchesStatus = true;
+      } else if (_statusFilter == 'Good') {
+        matchesStatus = ipo.isGoodIpo;
+      } else {
+        matchesStatus = ipo.status.toLowerCase() == _statusFilter.toLowerCase();
+      }
+      return matchesSearch && matchesStatus;
+    }).toList();
+
     return Scaffold(
       backgroundColor: AppColors.bgDark,
       appBar: AppBar(
@@ -45,9 +93,10 @@ class _IpoManagementScreenState extends ConsumerState<IpoManagementScreen> {
             style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
         actions: [
           IconButton(
-            icon: const Icon(Icons.sync, color: AppColors.neonBlue),
-            onPressed: _syncFromApi,
-            tooltip: 'Sync from Upstox API',
+            icon: Icon(Icons.sync,
+                color: _isLoading ? Colors.grey : AppColors.neonBlue),
+            onPressed: _isLoading ? null : _syncFromApi,
+            tooltip: 'Sync Now',
           ),
           IconButton(
             icon: const Icon(Icons.add, color: AppColors.neonGreen),
@@ -56,37 +105,156 @@ class _IpoManagementScreenState extends ConsumerState<IpoManagementScreen> {
           ),
         ],
       ),
-      body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : _ipos.isEmpty
-              ? _buildEmptyState()
-              : ListView.separated(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: _ipos.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (context, index) => _buildIpoCard(_ipos[index]),
-                ),
+      body: Column(
+        children: [
+          _buildSyncStatusHeader(),
+          _buildMetricsDashboard(),
+          _buildFilters(),
+          Expanded(
+            child: _isLoading
+                ? const Center(child: CircularProgressIndicator())
+                : filteredIpos.isEmpty
+                    ? _buildEmptyState()
+                    : ListView.separated(
+                        padding: const EdgeInsets.all(16),
+                        itemCount: filteredIpos.length,
+                        separatorBuilder: (_, __) => const SizedBox(height: 12),
+                        itemBuilder: (context, index) =>
+                            _buildIpoCard(filteredIpos[index]),
+                      ),
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _buildEmptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
+  Widget _buildSyncStatusHeader() {
+    if (_syncStats == null) return const SizedBox.shrink();
+    final lastSync =
+        (_syncStats!['lastSuccessfulSync'] as Timestamp?)?.toDate();
+    final timeStr = lastSync != null
+        ? DateFormat('dd MMM, hh:mm a').format(lastSync)
+        : 'Never';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      color: AppColors.neonBlue.withValues(alpha: 0.1),
+      child: Row(
         children: [
-          Icon(Icons.trending_down_rounded,
-              size: 64, color: Colors.white.withValues(alpha: 0.1)),
-          const SizedBox(height: 16),
-          const Text('No IPOs managed in Firestore',
-              style: TextStyle(color: AppColors.textSecondary)),
-          const SizedBox(height: 24),
-          ElevatedButton.icon(
-            onPressed: _syncFromApi,
-            icon: const Icon(Icons.sync),
-            label: const Text('Pull from Upstox API'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.neonBlue,
-              foregroundColor: Colors.white,
+          const Icon(Icons.info_outline, color: AppColors.neonBlue, size: 14),
+          const SizedBox(width: 8),
+          Text(
+            'Last API Sync: $timeStr | Added: ${_syncStats!['recordsAdded'] ?? 0} | Updated: ${_syncStats!['recordsUpdated'] ?? 0}',
+            style: const TextStyle(color: AppColors.neonBlue, fontSize: 10),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMetricsDashboard() {
+    final openCount =
+        _ipos.where((i) => i.status.toLowerCase() == 'open').length;
+    final upcomingCount =
+        _ipos.where((i) => i.status.toLowerCase() == 'upcoming').length;
+    final goodCount = _goodIpos.length;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+      child: Row(
+        children: [
+          _buildMetricItem('Total', '${_ipos.length}', Colors.white, () {
+            setState(() => _statusFilter = 'All');
+          }),
+          const SizedBox(width: 8),
+          _buildMetricItem('Open', '$openCount', AppColors.neonGreen, () {
+            setState(() => _statusFilter = 'Open');
+          }),
+          const SizedBox(width: 8),
+          _buildMetricItem('Upcoming', '$upcomingCount', AppColors.neonGold,
+              () {
+            setState(() => _statusFilter = 'Upcoming');
+          }),
+          const SizedBox(width: 8),
+          _buildMetricItem('Good', '$goodCount', AppColors.neonCyan, () {
+            setState(() => _statusFilter = 'Good');
+          }),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMetricItem(
+      String label, String value, Color color, VoidCallback onTap) {
+    return Expanded(
+      child: GestureDetector(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 12),
+          decoration: BoxDecoration(
+            color: AppColors.bgDarkCard,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+                color: _statusFilter == label ||
+                        (_statusFilter == 'All' && label == 'Total')
+                    ? color.withValues(alpha: 0.5)
+                    : color.withValues(alpha: 0.1)),
+          ),
+          child: Column(
+            children: [
+              Text(value,
+                  style: TextStyle(
+                      color: color, fontSize: 16, fontWeight: FontWeight.bold)),
+              Text(label,
+                  style:
+                      const TextStyle(color: AppColors.textMuted, fontSize: 9)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildFilters() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              style: const TextStyle(color: Colors.white, fontSize: 13),
+              onChanged: (val) => setState(() => _searchQuery = val),
+              decoration: InputDecoration(
+                hintText: 'Search symbol...',
+                hintStyle: const TextStyle(color: AppColors.textMuted),
+                prefixIcon:
+                    const Icon(Icons.search, size: 18, color: Colors.white24),
+                filled: true,
+                fillColor: AppColors.bgDarkCard,
+                contentPadding: EdgeInsets.zero,
+                border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide.none),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            decoration: BoxDecoration(
+              color: AppColors.bgDarkCard,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: DropdownButton<String>(
+              value: _statusFilter,
+              dropdownColor: AppColors.bgDarkCard,
+              underline: const SizedBox(),
+              style: const TextStyle(color: Colors.white, fontSize: 12),
+              items: ['All', 'Open', 'Upcoming', 'Closed', 'Good']
+                  .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                  .toList(),
+              onChanged: (val) => setState(() => _statusFilter = val!),
             ),
           ),
         ],
@@ -95,6 +263,8 @@ class _IpoManagementScreenState extends ConsumerState<IpoManagementScreen> {
   }
 
   Widget _buildIpoCard(IpoItem ipo) {
+    final bool isApi = ipo.source == 'api';
+
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -112,11 +282,47 @@ class _IpoManagementScreenState extends ConsumerState<IpoManagementScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(ipo.name,
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold)),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(ipo.name,
+                              style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold)),
+                        ),
+                        const SizedBox(width: 4),
+                        if (!isApi)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                                color:
+                                    AppColors.neonPurple.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(4)),
+                            child: const Text('MANUAL',
+                                style: TextStyle(
+                                    color: AppColors.neonPurple,
+                                    fontSize: 7,
+                                    fontWeight: FontWeight.bold)),
+                          ),
+                        if (ipo.isGoodIpo)
+                          Container(
+                            margin: const EdgeInsets.only(left: 8),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                                color:
+                                    AppColors.neonGreen.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(4)),
+                            child: const Text('GOOD',
+                                style: TextStyle(
+                                    color: AppColors.neonGreen,
+                                    fontSize: 7,
+                                    fontWeight: FontWeight.bold)),
+                          ),
+                      ],
+                    ),
                     Text(ipo.symbol,
                         style: const TextStyle(
                             color: AppColors.textSecondary, fontSize: 12)),
@@ -133,7 +339,32 @@ class _IpoManagementScreenState extends ConsumerState<IpoManagementScreen> {
               const SizedBox(width: 24),
               _buildSmallInfo('GMP', '₹${ipo.gmpValue ?? 0}'),
               const SizedBox(width: 24),
-              _buildSmallInfo('End', ipo.biddingEndDate),
+              _buildSmallInfo('Score', '${ipo.profitScore}',
+                  color: _getScoreColor(ipo.profitScore)),
+              const Spacer(),
+              IconButton(
+                onPressed: () => _toggleGoodStatus(ipo),
+                icon: Icon(
+                  ipo.isGoodIpo
+                      ? Icons.star_rounded
+                      : Icons.star_outline_rounded,
+                  color: ipo.isGoodIpo ? AppColors.neonGold : Colors.white24,
+                  size: 24,
+                ),
+                tooltip: 'Toggle Good IPO',
+              ),
+              const Spacer(),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  const Text('Updated',
+                      style:
+                          TextStyle(color: AppColors.textMuted, fontSize: 8)),
+                  Text(_formatRelativeDate(ipo.lastSyncAt),
+                      style: const TextStyle(
+                          color: AppColors.textSecondary, fontSize: 10)),
+                ],
+              ),
             ],
           ),
           const SizedBox(height: 16),
@@ -148,7 +379,7 @@ class _IpoManagementScreenState extends ConsumerState<IpoManagementScreen> {
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12)),
                   ),
-                  child: const Text('Edit'),
+                  child: const Text('Edit / Override'),
                 ),
               ),
               const SizedBox(width: 12),
@@ -163,6 +394,35 @@ class _IpoManagementScreenState extends ConsumerState<IpoManagementScreen> {
               ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+
+  Color _getScoreColor(int score) {
+    if (score >= 75) return AppColors.neonGreen;
+    if (score >= 60) return AppColors.neonCyan;
+    if (score >= 40) return AppColors.neonGold;
+    return AppColors.neonRed;
+  }
+
+  String _formatRelativeDate(DateTime? date) {
+    if (date == null) return 'N/A';
+    final diff = DateTime.now().difference(date);
+    if (diff.inHours < 24) return '${diff.inHours}h ago';
+    return DateFormat('dd MMM').format(date);
+  }
+
+  Widget _buildEmptyState() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.inventory_2_outlined,
+              size: 64, color: Colors.white.withValues(alpha: 0.1)),
+          const SizedBox(height: 16),
+          const Text('No matching IPOs found',
+              style: TextStyle(color: AppColors.textSecondary)),
         ],
       ),
     );
@@ -196,7 +456,7 @@ class _IpoManagementScreenState extends ConsumerState<IpoManagementScreen> {
     );
   }
 
-  Widget _buildSmallInfo(String label, String value) {
+  Widget _buildSmallInfo(String label, String value, {Color? color}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -204,32 +464,53 @@ class _IpoManagementScreenState extends ConsumerState<IpoManagementScreen> {
             style:
                 const TextStyle(color: AppColors.textSecondary, fontSize: 10)),
         Text(value,
-            style: const TextStyle(
-                color: Colors.white,
+            style: TextStyle(
+                color: color ?? Colors.white,
                 fontSize: 13,
                 fontWeight: FontWeight.w500)),
       ],
     );
   }
 
+  Future<void> _toggleGoodStatus(IpoItem ipo) async {
+    final bool newStatus = !ipo.isGoodIpo;
+    try {
+      await ApiClient.instance
+          .updateIpoManual(ipo.id, {'is_good_ipo': newStatus});
+
+      final service = ref.read(marketDataServiceProvider);
+      if (newStatus) {
+        await service.saveGoodIpoToFirestore(ipo);
+      } else {
+        await service.deleteGoodIpoFromFirestore(ipo.id);
+      }
+
+      _loadIpos();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(newStatus
+              ? '${ipo.symbol} marked as Good IPO'
+              : '${ipo.symbol} removed from Good IPOs'),
+          duration: const Duration(seconds: 1),
+        ));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Failed to toggle status: $e')));
+      }
+    }
+  }
+
   Future<void> _syncFromApi() async {
     setState(() => _isLoading = true);
     try {
-      final service = ref.read(marketDataServiceProvider);
-      final statuses = ['open', 'upcoming', 'closed'];
-
-      for (var status in statuses) {
-        // Fetch directly from API using the logic we'll add to service
-        final results = await service.fetchIposFromApi(status);
-        for (var ipo in results) {
-          await service.saveIpoToFirestore(ipo);
-        }
-      }
-
+      await ApiClient.instance.syncIpoData();
       await _loadIpos();
+      await _loadSyncStats();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Successfully synced from Upstox')));
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Successfully synced with Upstox API')));
       }
     } catch (e) {
       if (mounted) {
@@ -242,6 +523,8 @@ class _IpoManagementScreenState extends ConsumerState<IpoManagementScreen> {
   }
 
   void _showEditIpoDialog({IpoItem? ipo}) {
+    // We'll update this to a dedicated screen later if needed,
+    // but for now, let's enhance the existing dialog with overrides.
     final bool isEdit = ipo != null;
     final nameController = TextEditingController(text: ipo?.name ?? '');
     final symbolController = TextEditingController(text: ipo?.symbol ?? '');
@@ -249,23 +532,38 @@ class _IpoManagementScreenState extends ConsumerState<IpoManagementScreen> {
         TextEditingController(text: ipo?.minimumPrice.toString() ?? '0');
     final maxPriceController =
         TextEditingController(text: ipo?.maximumPrice.toString() ?? '0');
+    final issueSizeController =
+        TextEditingController(text: ipo?.issueSize?.toString() ?? '0');
     final gmpController =
         TextEditingController(text: ipo?.gmpValue?.toString() ?? '0');
     String selectedStatus = ipo?.status.toLowerCase() ?? 'open';
     String biddingStart = ipo?.biddingStartDate ?? '';
     String biddingEnd = ipo?.biddingEndDate ?? '';
+    String listingDate = ipo?.listingDate ?? '';
+    bool featured = ipo?.featured ?? false;
+    bool isGoodIpo = ipo?.isGoodIpo ?? false;
 
     showDialog(
       context: context,
       builder: (context) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
           backgroundColor: AppColors.bgDarkCard,
-          title: Text(isEdit ? 'Edit IPO' : 'Add IPO',
+          title: Text(isEdit ? 'Edit / Override IPO' : 'Add IPO',
               style: const TextStyle(color: Colors.white)),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                if (isEdit)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: Text(
+                      'Editing this will create a manual override that will not be overwritten by API sync.',
+                      style:
+                          TextStyle(color: AppColors.neonPurple, fontSize: 10),
+                    ),
+                  ),
                 _buildTextField(nameController, 'Company Name'),
                 const SizedBox(height: 12),
                 _buildTextField(symbolController, 'Symbol'),
@@ -282,11 +580,14 @@ class _IpoManagementScreenState extends ConsumerState<IpoManagementScreen> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                _buildTextField(gmpController, 'GMP Value',
+                _buildTextField(issueSizeController, 'Issue Size (Cr)',
+                    keyboardType: TextInputType.number),
+                const SizedBox(height: 12),
+                _buildTextField(gmpController, 'GMP Value (Manual)',
                     keyboardType: TextInputType.number),
                 const SizedBox(height: 12),
                 _buildDropdown(
-                  ['open', 'upcoming', 'closed'],
+                  ['open', 'upcoming', 'closed', 'listed'],
                   selectedStatus,
                   (val) => setDialogState(() => selectedStatus = val!),
                 ),
@@ -298,6 +599,31 @@ class _IpoManagementScreenState extends ConsumerState<IpoManagementScreen> {
                 _buildDatePickerTile('Bidding End', biddingEnd, (date) {
                   setDialogState(() => biddingEnd = date);
                 }),
+                const SizedBox(height: 12),
+                _buildDatePickerTile('Listing Date', listingDate, (date) {
+                  setDialogState(() => listingDate = date);
+                }),
+                const SizedBox(height: 16),
+                SwitchListTile(
+                  title: const Text('Featured IPO',
+                      style: TextStyle(color: Colors.white, fontSize: 14)),
+                  value: featured,
+                  onChanged: (val) => setDialogState(() => featured = val),
+                  activeColor: AppColors.neonPurple,
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                ),
+                SwitchListTile(
+                  title: const Text('Good IPO',
+                      style: TextStyle(color: Colors.white, fontSize: 14)),
+                  subtitle: const Text('Manual move to Good IPO tab',
+                      style: TextStyle(color: Colors.white24, fontSize: 10)),
+                  value: isGoodIpo,
+                  onChanged: (val) => setDialogState(() => isGoodIpo = val),
+                  activeColor: AppColors.neonGreen,
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                ),
               ],
             ),
           ),
@@ -307,33 +633,71 @@ class _IpoManagementScreenState extends ConsumerState<IpoManagementScreen> {
                 child: const Text('Cancel')),
             ElevatedButton(
               onPressed: () async {
-                final newItem = IpoItem(
-                  id: isEdit
-                      ? ipo.id
-                      : DateTime.now().millisecondsSinceEpoch.toString(),
-                  name: nameController.text,
-                  symbol: symbolController.text,
-                  status: selectedStatus,
-                  minimumPrice: double.tryParse(minPriceController.text) ?? 0.0,
-                  maximumPrice: double.tryParse(maxPriceController.text) ?? 0.0,
-                  gmpValue: double.tryParse(gmpController.text),
-                  biddingStartDate: biddingStart,
-                  biddingEndDate: biddingEnd,
-                  premiumPercentage:
-                      (double.tryParse(gmpController.text) ?? 0) /
-                          (double.tryParse(maxPriceController.text) ?? 1) *
-                          100,
-                );
+                final Map<String, dynamic> updateData = {
+                  'name': nameController.text,
+                  'symbol': symbolController.text,
+                  'status': selectedStatus,
+                  'minimum_price':
+                      double.tryParse(minPriceController.text) ?? 0.0,
+                  'maximum_price':
+                      double.tryParse(maxPriceController.text) ?? 0.0,
+                  'issue_size':
+                      double.tryParse(issueSizeController.text) ?? 0.0,
+                  'gmp_value': double.tryParse(gmpController.text),
+                  'bidding_start_date': biddingStart,
+                  'bidding_end_date': biddingEnd,
+                  'listing_date': listingDate,
+                  'featured': featured,
+                  'is_good_ipo': isGoodIpo,
+                };
 
-                await ref
-                    .read(marketDataServiceProvider)
-                    .saveIpoToFirestore(newItem);
-                Navigator.pop(context);
+                final service = ref.read(marketDataServiceProvider);
+
+                if (isEdit) {
+                  await ApiClient.instance.updateIpoManual(ipo.id, updateData);
+
+                  // Also update or delete from GoodIPOs collection
+                  if (isGoodIpo) {
+                    final updatedIpo = IpoItem.fromJson({
+                      ...ipo.toJson(),
+                      ...updateData,
+                    });
+                    await service.saveGoodIpoToFirestore(updatedIpo);
+                  } else {
+                    await service.deleteGoodIpoFromFirestore(ipo.id);
+                  }
+                } else {
+                  // Fallback for new manual IPO
+                  final newItem = IpoItem(
+                    id: DateTime.now().millisecondsSinceEpoch.toString(),
+                    name: nameController.text,
+                    symbol: symbolController.text,
+                    status: selectedStatus,
+                    minimumPrice:
+                        double.tryParse(minPriceController.text) ?? 0.0,
+                    maximumPrice:
+                        double.tryParse(maxPriceController.text) ?? 0.0,
+                    issueSize: double.tryParse(issueSizeController.text) ?? 0.0,
+                    gmpValue: double.tryParse(gmpController.text),
+                    biddingStartDate: biddingStart,
+                    biddingEndDate: biddingEnd,
+                    listingDate: listingDate,
+                    featured: featured,
+                    isGoodIpo: isGoodIpo,
+                    source: 'admin',
+                  );
+                  await service.saveIpoToFirestore(newItem);
+                  if (isGoodIpo) {
+                    await service.saveGoodIpoToFirestore(newItem);
+                  }
+                }
+
+                if (context.mounted) Navigator.pop(context);
                 _loadIpos();
               },
               style:
                   ElevatedButton.styleFrom(backgroundColor: AppColors.neonBlue),
-              child: const Text('Save'),
+              child: const Text('Save / Apply Override'),
             ),
           ],
         ),
@@ -427,7 +791,8 @@ class _IpoManagementScreenState extends ConsumerState<IpoManagementScreen> {
       builder: (context) => AlertDialog(
         backgroundColor: AppColors.bgDarkCard,
         title: const Text('Delete IPO', style: TextStyle(color: Colors.white)),
-        content: Text('Remove ${ipo.name} from management?',
+        content: Text(
+            'Remove ${ipo.name} from management? (Curated Good status will be preserved)',
             style: const TextStyle(color: AppColors.textSecondary)),
         actions: [
           TextButton(
@@ -437,7 +802,7 @@ class _IpoManagementScreenState extends ConsumerState<IpoManagementScreen> {
             onPressed: () async {
               await ref
                   .read(marketDataServiceProvider)
-                  .deleteIpoFromFirestore(ipo.id);
+                  .deleteGoodIpoFromFirestore(ipo.id);
               Navigator.pop(context);
               _loadIpos();
             },

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import '../../core/theme/app_colors.dart';
-import '../../core/models/membership_request.dart';
+import '../../core/models/payment_record.dart';
 import 'profile_provider.dart';
 
 class PaymentHistoryScreen extends ConsumerWidget {
@@ -54,8 +54,8 @@ class PaymentHistoryScreen extends ConsumerWidget {
             itemCount: history.length,
             separatorBuilder: (context, index) => const SizedBox(height: 16),
             itemBuilder: (context, index) {
-              final request = history[index];
-              return _buildPaymentCard(request);
+              final record = history[index];
+              return _buildPaymentCard(record);
             },
           );
         },
@@ -72,13 +72,22 @@ class PaymentHistoryScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildPaymentCard(MembershipRequest request) {
-    final bool isApproved = request.status.toLowerCase() == 'approved';
-    final bool isRejected = request.status.toLowerCase() == 'rejected';
+  Widget _buildPaymentCard(PaymentRecord record) {
+    final bool isCompleted = record.status.toLowerCase() == 'completed' ||
+        record.status.toLowerCase() == 'approved' ||
+        record.status.toLowerCase() == 'active';
+    final bool isRejected = record.status.toLowerCase() == 'rejected' ||
+        record.status.toLowerCase() == 'failed';
 
     Color statusColor = AppColors.neonGold;
-    if (isApproved) statusColor = Colors.green;
+    if (isCompleted) statusColor = Colors.green;
     if (isRejected) statusColor = AppColors.red;
+
+    final String sourceTag =
+        record.source == PaymentSource.razorpay ? 'RAZORPAY' : 'MANUAL';
+    final Color sourceColor = record.source == PaymentSource.razorpay
+        ? AppColors.neonBlue
+        : AppColors.neonPurple;
 
     return Container(
       padding: const EdgeInsets.all(20),
@@ -99,7 +108,7 @@ class PaymentHistoryScreen extends ConsumerWidget {
                   shape: BoxShape.circle,
                 ),
                 child: Icon(
-                  isApproved
+                  isCompleted
                       ? Icons.check_circle_rounded
                       : isRejected
                           ? Icons.cancel_rounded
@@ -113,28 +122,60 @@ class PaymentHistoryScreen extends ConsumerWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      request.planName,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
+                    Row(
+                      children: [
+                        Text(
+                          record.planName.toUpperCase(),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: sourceColor.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(
+                                color: sourceColor.withValues(alpha: 0.2)),
+                          ),
+                          child: Text(
+                            sourceTag,
+                            style: TextStyle(
+                                color: sourceColor,
+                                fontSize: 8,
+                                fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 4),
                     Text(
                       DateFormat('dd MMM yyyy, hh:mm a')
-                          .format(request.timestamp),
+                          .format(record.timestamp),
                       style: const TextStyle(
                         color: AppColors.textSecondary,
                         fontSize: 12,
                       ),
                     ),
+                    if (record.transactionId != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Ref: ${record.transactionId}',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.3),
+                          fontSize: 10,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               ),
               Text(
-                request.price,
+                record.price,
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 18,
@@ -161,7 +202,7 @@ class PaymentHistoryScreen extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
-                  request.status.toUpperCase(),
+                  record.status.toUpperCase(),
                   style: TextStyle(
                     color: statusColor,
                     fontSize: 11,

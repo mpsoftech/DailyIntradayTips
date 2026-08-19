@@ -296,9 +296,11 @@ class _TrustBoxScreenState extends ConsumerState<TrustBoxScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '+ ₹${NumberFormat('#,###').format(state.totalProfit)}',
-                        style: const TextStyle(
-                          color: Colors.green,
+                        '${state.totalProfit >= 0 ? '+' : '-'} ₹${NumberFormat('#,###').format(state.totalProfit.abs())}',
+                        style: TextStyle(
+                          color: state.totalProfit >= 0
+                              ? Colors.green
+                              : AppColors.red,
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
                         ),
@@ -418,16 +420,20 @@ class _TrustBoxScreenState extends ConsumerState<TrustBoxScreen> {
                   children: [
                     Text(
                       item.message,
-                      style: const TextStyle(
-                          color: Colors.white,
+                      style: TextStyle(
+                          color: item.status.contains('Loss')
+                              ? AppColors.red
+                              : Colors.white,
                           fontWeight: FontWeight.bold,
                           fontSize: 16),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       item.status,
-                      style: const TextStyle(
-                          color: Colors.green,
+                      style: TextStyle(
+                          color: item.status.contains('Loss')
+                              ? AppColors.red
+                              : Colors.green,
                           fontSize: 10,
                           fontWeight: FontWeight.w500),
                     ),

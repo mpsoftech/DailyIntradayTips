@@ -1,3 +1,4 @@
+import 'package:dit_flutter/features/ipo/ipo_screen.dart';
 import 'package:dit_flutter/features/trustBox/trustbox_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,7 +22,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   static const _screens = [
     HomeScreen(),
-    TipsScreen(),
+    IpoScreen(),
     TrustBoxScreen(),
     MembershipScreen(),
     ProfileScreen(),
@@ -65,7 +66,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                 isLabelVisible: unreadTips > 0,
                 child: const Icon(Icons.lightbulb_outline_rounded),
               ),
-              label: 'Tips',
+              label: 'Ipo',
             ),
             const BottomNavigationBarItem(
               icon: Icon(Icons.shield_outlined),

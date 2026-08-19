@@ -1,0 +1,3 @@
+- [x] Implement `_viewImage` helper in `NotificationsScreen`
+- [x] Add `GestureDetector` to news card images to trigger full view
+- [x] Verify functionality

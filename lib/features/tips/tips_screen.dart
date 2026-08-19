@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../core/models/quote.dart';
 import '../../core/theme/app_colors.dart';
 import '../home/home_provider.dart';
 import '../../core/models/tip.dart';
 import '../../core/router/auth_state.dart';
 import '../../core/network/api_client.dart';
-import '../../core/services/notification_service.dart';
 
 import '../../core/widgets/banner_ad_widget.dart';
 import '../membership/membership_dialog.dart';
@@ -15,6 +13,8 @@ import '../membership/membership_dialog.dart';
 import '../profile/profile_provider.dart';
 import '../../core/providers/view_tracker_provider.dart';
 import '../../core/providers/notification_providers.dart';
+import '../../core/utils/date_utils.dart';
+import '../../shared/widgets/tip_card.dart';
 import '../search/search_provider.dart';
 import '../../core/models/stock_item.dart';
 
@@ -29,10 +29,9 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
   String _selectedCategory = 'All';
   final List<String> _categories = [
     'All',
-    'Long Term',
-    'Short Term',
     'Intraday',
-    'Special'
+    'Short Term',
+    'Long Term'
   ];
 
   @override
@@ -72,16 +71,36 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 24, 20, 16),
-              child: Text(
-                'Stock Market Tips',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 28,
-                  fontWeight: FontWeight.bold,
-                  fontFamily: 'MontserratSemiBold',
-                ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+              child: Row(
+                children: [
+                  if (Navigator.canPop(context))
+                    Padding(
+                      padding: const EdgeInsets.only(right: 16),
+                      child: GestureDetector(
+                        onTap: () => Navigator.pop(context),
+                        child: Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.05),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(Icons.arrow_back,
+                              color: Colors.white, size: 24),
+                        ),
+                      ),
+                    ),
+                  const Text(
+                    'Stock Market Tips',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'MontserratSemiBold',
+                    ),
+                  ),
+                ],
               ),
             ),
 
@@ -458,7 +477,7 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
                   'sellRate': stopLossController.text,
                   'category': selectedCategoryInDialog,
                   'time': existingTip?.time ??
-                      formatTipDateTime(DateTime.now()
+                      DITDateUtils.formatTipDateTime(DateTime.now()
                           .toUtc()
                           .millisecondsSinceEpoch
                           .toString()),
@@ -586,16 +605,16 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
             const Icon(Icons.workspace_premium,
                 color: Color(0xFF6B4200), size: 24),
             const SizedBox(width: 12),
-            const Expanded(
-              child: Text(
-                'Become Pro Member',
-                style: TextStyle(
-                  color: Color(0xFF6B4200),
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                ),
-              ),
-            ),
+            // const Expanded(
+            //   child: Text(
+            //     'Become Pro Member',
+            //     style: TextStyle(
+            //       color: Color(0xFF6B4200),
+            //       fontWeight: FontWeight.bold,
+            //       fontSize: 16,
+            //     ),
+            //   ),
+            // ),
             const Text(
               'View Benefits >',
               style: TextStyle(
@@ -615,357 +634,15 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
     Quote? quote,
     bool isAdmin = false,
   }) {
-    final double entry =
-        double.tryParse(tip.buyPrice.replaceAll('₹', '').trim()) ?? 0.0;
-
-    final double targetPrice =
-        double.tryParse(tip.price.replaceAll('₹', '').trim()) ?? 0.0;
-
-    final double current = quote?.currentPrice ?? 0.0;
-
-// Price used for ROI calculation
-    final double roiPrice = tip.targetDone ? targetPrice : current;
-
-    double roiValue = 0.0;
-
-    if (entry > 0 && roiPrice > 0) {
-      roiValue = ((roiPrice - entry) / entry) * 100;
-
-      // Maximum loss shown is -21%
-      if (roiValue < -21.0) {
-        roiValue = -21.0;
-      }
-    }
-
-    final bool isProfit = roiValue >= 0;
-    final String roi = '${roiValue.toStringAsFixed(2)}%';
-
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.bgDarkCard,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.workspace_premium,
-                  color: AppColors.neonGold, size: 16),
-              const SizedBox(width: 4),
-              const Text('Premium Pick',
-                  style: TextStyle(color: AppColors.neonGold, fontSize: 12)),
-              const Spacer(),
-              if (isAdmin) ...[
-                IconButton(
-                  icon: Icon(
-                    tip.targetDone
-                        ? Icons.check_circle
-                        : Icons.check_circle_outline,
-                    color: tip.targetDone ? Colors.green : Colors.white24,
-                    size: 20,
-                  ),
-                  onPressed: () => ref
-                      .read(marketDataServiceProvider)
-                      .updateTipTargetStatus(tip.company, !tip.targetDone),
-                  tooltip: 'Mark Target Done',
-                ),
-                IconButton(
-                  icon: const Icon(Icons.edit, color: Colors.blue, size: 20),
-                  onPressed: () => _showAddTipDialog(context, existingTip: tip),
-                ),
-                IconButton(
-                  icon:
-                      const Icon(Icons.delete, color: AppColors.red, size: 20),
-                  onPressed: () => _confirmDelete(context, tip.company),
-                ),
-              ] else
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.green.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
-                    border:
-                        Border.all(color: Colors.green.withValues(alpha: 0.2)),
-                  ),
-                  child: Row(
-                    children: [
-                      Text(tip.category ?? 'High Confidence',
-                          style: const TextStyle(
-                              color: Colors.green, fontSize: 10)),
-                      const SizedBox(width: 4),
-                      const Icon(Icons.check_circle_outline,
-                          color: Colors.green, size: 12),
-                    ],
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Row(
-            children: [
-              Text(
-                tip.company,
-                style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(width: 12),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: Colors.green.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(tip.bs,
-                    style: const TextStyle(
-                        color: Colors.green,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold)),
-              ),
-              const Spacer(),
-              SizedBox(
-                width: 80,
-                height: 24,
-                child: CustomPaint(
-                  painter: _SparklinePainter(
-                    history: quote?.history ?? [],
-                    isProfit: isProfit,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              _buildPickDetail('Entry', '₹${tip.buyPrice}'),
-              _buildPickDetail(
-                  'Target', tip.price.isNotEmpty ? '₹${tip.price}' : '-',
-                  showCheck: tip.targetDone),
-              _buildPickDetail('SL', "₹${tip.stopLoss}"),
-              _buildPickDetail('ROI', (isProfit ? '+' : '') + roi,
-                  valueColor: isProfit ? Colors.green : Colors.red),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Row(
-            children: [
-              const Icon(Icons.visibility_outlined,
-                  color: AppColors.textSecondary, size: 16),
-              const SizedBox(width: 6),
-              Text(tip.formattedViews,
-                  style: const TextStyle(
-                      color: AppColors.textSecondary, fontSize: 12)),
-              const Spacer(),
-              Text(
-                tip.time ?? "",
-                style: const TextStyle(
-                  color: AppColors.textSecondary,
-                  fontSize: 11,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+    return TipCard(
+      tip: tip,
+      quote: quote,
+      isAdmin: isAdmin,
+      onToggleTarget: () => ref
+          .read(marketDataServiceProvider)
+          .updateTipTargetStatus(tip.company, !tip.targetDone),
+      onEdit: () => _showAddTipDialog(context, existingTip: tip),
+      onDelete: () => _confirmDelete(context, tip.company),
     );
   }
-
-  Widget _buildPickDetail(String label, String value,
-      {Color valueColor = Colors.white, bool showCheck = false}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label,
-            style:
-                const TextStyle(color: AppColors.textSecondary, fontSize: 11)),
-        const SizedBox(height: 4),
-        Row(
-          children: [
-            Text(value,
-                style: TextStyle(
-                    color: valueColor,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold)),
-            if (showCheck) ...[
-              const SizedBox(width: 4),
-              const Icon(Icons.check, color: Colors.green, size: 16),
-            ]
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildAdPlaceholder() {
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Column(
-        children: [
-          const Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              Icon(Icons.info_outline, color: Colors.blue, size: 14),
-              Icon(Icons.more_vert, color: Colors.blue, size: 14),
-            ],
-          ),
-          Image.network(
-            'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR6A5N_H-4-J6bK-vjZ_Vp0hB-v_9uL4p9uLw&s',
-            height: 180,
-            fit: BoxFit.contain,
-            errorBuilder: (context, error, stackTrace) => Container(
-              height: 180,
-              color: Colors.white,
-              child: const Center(
-                  child: Text('Ad Content',
-                      style: TextStyle(color: Colors.black))),
-            ),
-          ),
-          const Padding(
-            padding: EdgeInsets.all(8.0),
-            child: Column(
-              children: [
-                Text(
-                  'Elliott Wave Strategy',
-                  style: TextStyle(
-                      color: Colors.black,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16),
-                ),
-                Text(
-                  'Trade Using Advanced Elliott Wave',
-                  style: TextStyle(color: Colors.black54, fontSize: 12),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-            decoration: BoxDecoration(
-              color: Colors.blue,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: const Text('REGISTER NOW',
-                style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12)),
-          ),
-          const Divider(height: 1, color: Colors.grey),
-          const Padding(
-            padding: EdgeInsets.all(4.0),
-            child: Text(
-              'SEBI "Research Analyst" No: INH000001097 / BSE enlistment No. 5069...',
-              style: TextStyle(color: Colors.black, fontSize: 7),
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  String formatTipDateTime(String? value) {
-    if (value == null || value.trim().isEmpty) {
-      return 'Today';
-    }
-
-    try {
-      final timestamp = int.parse(value);
-
-      final dateTime = DateTime.fromMillisecondsSinceEpoch(timestamp).toLocal();
-
-      return DateFormat('dd MMM yyyy, hh:mm a').format(dateTime);
-    } catch (e) {
-      return value;
-    }
-  }
-}
-
-class _SparklinePainter extends CustomPainter {
-  final List<double> history;
-  final bool isProfit;
-
-  _SparklinePainter({required this.history, this.isProfit = true});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (history.isEmpty || history.length < 2) {
-      _paintFallback(canvas, size);
-      return;
-    }
-
-    final paint = Paint()
-      ..color = isProfit ? Colors.green : Colors.red
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-
-    final path = Path();
-
-    double min = history.first;
-    double max = history.first;
-    for (var p in history) {
-      if (p < min) min = p;
-      if (p > max) max = p;
-    }
-
-    final double range = max - min;
-    final double stepX = size.width / (history.length - 1);
-
-    for (int i = 0; i < history.length; i++) {
-      final double x = i * stepX;
-      // Flip Y since 0 is top
-      final double y = range == 0
-          ? size.height / 2
-          : size.height - ((history[i] - min) / range * size.height);
-
-      if (i == 0) {
-        path.moveTo(x, y);
-      } else {
-        path.lineTo(x, y);
-      }
-    }
-
-    canvas.drawPath(path, paint);
-  }
-
-  void _paintFallback(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = isProfit
-          ? Colors.green.withValues(alpha: 0.3)
-          : Colors.red.withValues(alpha: 0.3)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-
-    final path = Path();
-    if (isProfit) {
-      path.moveTo(0, size.height * 0.8);
-      path.lineTo(size.width * 0.2, size.height * 0.6);
-      path.lineTo(size.width * 0.4, size.height * 0.9);
-      path.lineTo(size.width * 0.6, size.height * 0.4);
-      path.lineTo(size.width * 0.8, size.height * 0.5);
-      path.lineTo(size.width, size.height * 0.2);
-    } else {
-      path.moveTo(0, size.height * 0.2);
-      path.lineTo(size.width * 0.2, size.height * 0.4);
-      path.lineTo(size.width * 0.4, size.height * 0.1);
-      path.lineTo(size.width * 0.6, size.height * 0.6);
-      path.lineTo(size.width * 0.8, size.height * 0.5);
-      path.lineTo(size.width, size.height * 0.8);
-    }
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => true;
 }

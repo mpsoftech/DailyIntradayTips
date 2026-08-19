@@ -17,6 +17,7 @@ import '../tips/tips_screen.dart';
 import '../watchlist/watchlist_screen.dart';
 import '../rewards/reward_screen.dart';
 import '../profile/profile_provider.dart';
+import '../../shared/widgets/tip_card.dart';
 import '../../core/models/user_model.dart';
 import '../../core/router/auth_state.dart';
 import '../../core/providers/view_tracker_provider.dart';
@@ -58,9 +59,9 @@ class HomeScreen extends ConsumerWidget {
                     error: (_, __) => _buildHeader(
                         context, ref, homeState.isMarketOpen, null),
                   ),
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 16),
                   _buildMarketSentimentCard(homeState.averageChange),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 16),
                   _buildIndicesRow(homeState.nifty, homeState.bankNifty),
                   if (!(userAsync.value?.isPremium ?? false)) ...[
                     const SizedBox(height: 16),
@@ -82,9 +83,9 @@ class HomeScreen extends ConsumerWidget {
                       scrollDirection: Axis.horizontal,
                       child: IntrinsicHeight(
                         child: Row(
-                          children: homeState.tips.take(5).map((tip) {
+                          children: homeState.tips.take(2).map((tip) {
                             final quote = homeState.quotes[tip.company];
-                            final isLast = tip == homeState.tips.take(5).last;
+                            final isLast = tip == homeState.tips.take(2).last;
 
                             // Track view
                             WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -94,9 +95,9 @@ class HomeScreen extends ConsumerWidget {
                             });
 
                             return Padding(
-                              padding: EdgeInsets.only(right: isLast ? 0 : 16),
+                              padding: EdgeInsets.only(right: isLast ? 0 : 14),
                               child: SizedBox(
-                                width: MediaQuery.of(context).size.width * 0.85,
+                                width: MediaQuery.of(context).size.width * 0.9,
                                 child: _buildTopPickCard(
                                   tip,
                                   quote,
@@ -383,7 +384,7 @@ class HomeScreen extends ConsumerWidget {
     return PriceUpdateEffect(
       value: quote.currentPrice,
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: AppColors.bgDarkCard,
           borderRadius: BorderRadius.circular(20),
@@ -457,187 +458,14 @@ class HomeScreen extends ConsumerWidget {
     bool isAdmin = false,
     Function(bool)? onToggleTarget,
   }) {
-    final double entry =
-        double.tryParse(tip.buyPrice.replaceAll('₹', '').trim()) ?? 0.0;
-
-    final double targetPrice =
-        double.tryParse(tip.price.replaceAll('₹', '').trim()) ?? 0.0;
-
-    final double current = quote?.currentPrice ?? 0.0;
-
-// Price used for ROI calculation
-    final double roiPrice = tip.targetDone ? targetPrice : current;
-
-    double roiValue = 0.0;
-
-    if (entry > 0 && roiPrice > 0) {
-      roiValue = ((roiPrice - entry) / entry) * 100;
-
-      // Maximum loss shown is -21%
-      if (roiValue < -21.0) {
-        roiValue = -21.0;
-      }
-    }
-
-    final bool isProfit = roiValue >= 0;
-    final String roi = '${roiValue.toStringAsFixed(2)}%';
-
     return PriceUpdateEffect(
-      value: tip.targetDone ? 0.0 : current,
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: AppColors.bgDarkCard,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
-        ),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                const Icon(Icons.workspace_premium,
-                    color: AppColors.neonGold, size: 16),
-                const SizedBox(width: 4),
-                const Text('Premium Pick',
-                    style: TextStyle(color: AppColors.neonGold, fontSize: 12)),
-                const Spacer(),
-                if (isAdmin) ...[
-                  GestureDetector(
-                    onTap: () => onToggleTarget?.call(!tip.targetDone),
-                    child: Icon(
-                      tip.targetDone
-                          ? Icons.check_circle
-                          : Icons.check_circle_outline,
-                      color: tip.targetDone ? Colors.green : Colors.white24,
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                ],
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.green.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(8),
-                    border:
-                        Border.all(color: Colors.green.withValues(alpha: 0.2)),
-                  ),
-                  child: Row(
-                    children: [
-                      Text(tip.category ?? 'High Confidence',
-                          style: const TextStyle(
-                              color: Colors.green, fontSize: 10)),
-                      const SizedBox(width: 4),
-                      const Icon(Icons.check_circle_outline,
-                          color: Colors.green, size: 12),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Text(tip.company,
-                    style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold)),
-                const SizedBox(width: 8),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: Colors.green.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(tip.bs,
-                      style: const TextStyle(
-                          color: Colors.green,
-                          fontSize: 8,
-                          fontWeight: FontWeight.bold)),
-                ),
-                const Spacer(),
-                // Real data Sparkline
-                SizedBox(
-                  width: 80,
-                  height: 40,
-                  child: CustomPaint(
-                    painter: _SparklinePainter(
-                      history: quote?.history ?? [],
-                      isProfit: isProfit,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                _buildPickDetail('Entry', '₹${tip.buyPrice}'),
-                _buildPickDetail(
-                  'Target',
-                  tip.price.isNotEmpty ? '₹${tip.price}' : '-',
-                  showCheck: tip.targetDone,
-                ),
-                _buildPickDetail('SL', '₹${tip.stopLoss}'),
-                _buildPickDetail('ROI', roi,
-                    valueColor: isProfit ? Colors.green : Colors.red),
-              ],
-            ),
-            const SizedBox(height: 8),
-            const Divider(color: Colors.white10),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                const Icon(Icons.visibility_outlined,
-                    color: AppColors.textSecondary, size: 16),
-                const SizedBox(width: 6),
-                Text(tip.formattedViews,
-                    style: const TextStyle(
-                        color: AppColors.textSecondary, fontSize: 12)),
-                const Spacer(),
-                Text(tip.time ?? 'Today',
-                    style: const TextStyle(
-                        color: AppColors.textSecondary, fontSize: 11)),
-              ],
-            ),
-          ],
-        ),
+      value: tip.targetDone ? 0.0 : (quote?.currentPrice ?? 0.0),
+      child: TipCard(
+        tip: tip,
+        quote: quote,
+        isAdmin: isAdmin,
+        onToggleTarget: () => onToggleTarget?.call(!tip.targetDone),
       ),
-    );
-  }
-
-  Widget _buildPickDetail(
-    String label,
-    String value, {
-    Color valueColor = Colors.white,
-    bool showCheck = false,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label,
-            style:
-                const TextStyle(color: AppColors.textSecondary, fontSize: 11)),
-        const SizedBox(height: 4),
-        Row(
-          children: [
-            Text(value,
-                style: TextStyle(
-                    color: valueColor,
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold)),
-            if (showCheck) ...[
-              const SizedBox(width: 4),
-              const Icon(Icons.check, color: Colors.green, size: 16),
-            ]
-          ],
-        ),
-      ],
     );
   }
 
@@ -758,82 +586,4 @@ class HomeScreen extends ConsumerWidget {
       ),
     );
   }
-}
-
-class _SparklinePainter extends CustomPainter {
-  final List<double> history;
-  final bool isProfit;
-
-  _SparklinePainter({required this.history, this.isProfit = true});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (history.isEmpty || history.length < 2) {
-      _paintFallback(canvas, size);
-      return;
-    }
-
-    final paint = Paint()
-      ..color = isProfit ? Colors.green : Colors.red
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-
-    final path = Path();
-
-    double min = history.first;
-    double max = history.first;
-    for (var p in history) {
-      if (p < min) min = p;
-      if (p > max) max = p;
-    }
-
-    final double range = max - min;
-    final double stepX = size.width / (history.length - 1);
-
-    for (int i = 0; i < history.length; i++) {
-      final double x = i * stepX;
-      final double y = range == 0
-          ? size.height / 2
-          : size.height - ((history[i] - min) / range * size.height);
-
-      if (i == 0) {
-        path.moveTo(x, y);
-      } else {
-        path.lineTo(x, y);
-      }
-    }
-
-    canvas.drawPath(path, paint);
-  }
-
-  void _paintFallback(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = isProfit
-          ? Colors.green.withValues(alpha: 0.3)
-          : Colors.red.withValues(alpha: 0.3)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-
-    final path = Path();
-    if (isProfit) {
-      path.moveTo(0, size.height * 0.8);
-      path.lineTo(size.width * 0.2, size.height * 0.6);
-      path.lineTo(size.width * 0.4, size.height * 0.9);
-      path.lineTo(size.width * 0.6, size.height * 0.4);
-      path.lineTo(size.width * 0.8, size.height * 0.5);
-      path.lineTo(size.width, size.height * 0.2);
-    } else {
-      path.moveTo(0, size.height * 0.2);
-      path.lineTo(size.width * 0.2, size.height * 0.4);
-      path.lineTo(size.width * 0.4, size.height * 0.1);
-      path.lineTo(size.width * 0.6, size.height * 0.6);
-      path.lineTo(size.width * 0.8, size.height * 0.5);
-      path.lineTo(size.width, size.height * 0.8);
-    }
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _SparklinePainter oldDelegate) =>
-      oldDelegate.isProfit != isProfit || oldDelegate.history != history;
 }
