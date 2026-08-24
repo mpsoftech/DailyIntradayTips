@@ -15,8 +15,10 @@ import 'profile_provider.dart';
 import 'payment_history_screen.dart';
 import '../../core/services/app_review_service.dart';
 import '../../core/providers/admin_providers.dart';
-
 import '../../features/admin/admin_home_screen.dart';
+// --- Preview ---
+import '../../core/widgets/preview_wrapper.dart';
+import '../../core/preview/mock_providers.dart';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});
@@ -548,4 +550,13 @@ class ProfileScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+void main() {
+  runApp(
+    PreviewWrapper(
+      overrides: MockProviders.common,
+      child: const ProfileScreen(),
+    ),
+  );
 }

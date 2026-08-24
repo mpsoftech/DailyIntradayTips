@@ -7,6 +7,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../core/config/env_config.dart';
 import '../../core/providers/app_info_provider.dart';
 import '../../core/theme/app_colors.dart';
+// --- Preview ---
+import '../../core/widgets/preview_wrapper.dart';
 
 /// Updated LoginScreen to match the provided UI design.
 class LoginScreen extends ConsumerStatefulWidget {
@@ -459,4 +461,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       ),
     );
   }
+}
+
+void main() {
+  runApp(
+    const PreviewWrapper(
+      child: LoginScreen(),
+    ),
+  );
 }

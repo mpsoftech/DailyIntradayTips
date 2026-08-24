@@ -59,4 +59,7 @@ class EnvConfig {
     'RAZORPAY_KEY_ID',
     defaultValue: 'rzp_test_TQVEaZxF2SbIhb',
   );
+
+  static const goldPlanPaymentLink = 'https://rzp.io/rzp/jiaH3dmO';
+  //static const goldPlanPaymentLink = 'https://rzp.io/rzp/9fXOcuNO';
 }

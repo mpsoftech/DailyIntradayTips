@@ -1,0 +1,8 @@
+- [x] Modify `HomeScreen` to include F&O Call Floating Button
+    - [x] Refactor notification button placement
+    - [x] Add F&O Call button with badge
+    - [x] Link F&O Call button to `NiftyTipsScreen`
+- [x] Verify implementation
+    - [x] Check layout and positioning
+    - [x] Test navigation
+    - [x] Verify badge visibility

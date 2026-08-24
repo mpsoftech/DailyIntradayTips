@@ -4,6 +4,9 @@ import 'package:intl/intl.dart';
 import '../../core/models/ipo_detail.dart';
 import '../../core/theme/app_colors.dart';
 import '../home/home_provider.dart';
+// --- Preview ---
+import '../../core/widgets/preview_wrapper.dart';
+import '../../core/preview/mock_providers.dart';
 
 final ipoDetailProvider =
     FutureProvider.family<IpoDetail?, String>((ref, id) async {
@@ -467,4 +470,13 @@ class IpoDetailScreen extends ConsumerWidget {
       return dateStr;
     }
   }
+}
+
+void main() {
+  runApp(
+    PreviewWrapper(
+      overrides: MockProviders.common,
+      child: const IpoDetailScreen(ipoId: 'mock_ipo'),
+    ),
+  );
 }

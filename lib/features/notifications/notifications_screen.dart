@@ -1,6 +1,7 @@
-import 'dart:io';
+import 'dart:typed_data';
 import 'package:firebase_storage/firebase_storage.dart';
-import 'package:flutter/gestures.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_linkify/flutter_linkify.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -326,7 +327,23 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
                     ),
                     const SizedBox(height: 8),
                   ],
-                  _buildSelectableLinkifyText(item.content),
+                  SelectableLinkify(
+                    onOpen: (link) async {
+                      final uri = Uri.tryParse(link.url);
+                      if (uri != null && await canLaunchUrl(uri)) {
+                        await launchUrl(uri,
+                            mode: LaunchMode.externalApplication);
+                      }
+                    },
+                    text: item.content,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      height: 1.5,
+                      fontWeight: FontWeight.w400,
+                      color: Colors.white,
+                    ),
+                    linkStyle: const TextStyle(color: Colors.blue),
+                  ),
                   const SizedBox(height: 16),
                   Row(
                     children: [
@@ -383,66 +400,12 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
     );
   }
 
-  Widget _buildSelectableLinkifyText(String text) {
-    final List<TextSpan> children = [];
-    final urlRegExp = RegExp(
-      r'((https?|ftp|file):\/\/)?([\da-z\.-]+)\.([a-z\.]{2,6})([\/\w \.-]*)*\/?',
-      caseSensitive: false,
-    );
-
-    int lastMatchEnd = 0;
-    for (final match in urlRegExp.allMatches(text)) {
-      // Add text before match
-      if (match.start > lastMatchEnd) {
-        children.add(TextSpan(
-          text: text.substring(lastMatchEnd, match.start),
-          style: const TextStyle(color: Colors.white),
-        ));
-      }
-
-      final url = match.group(0)!;
-      children.add(TextSpan(
-        text: url,
-        style: const TextStyle(
-          color: Colors.blue,
-          decoration: TextDecoration.underline,
-        ),
-        recognizer: TapGestureRecognizer()
-          ..onTap = () async {
-            final uri =
-                Uri.tryParse(url.startsWith('http') ? url : 'https://$url');
-            if (uri != null && await canLaunchUrl(uri)) {
-              await launchUrl(uri, mode: LaunchMode.externalApplication);
-            }
-          },
-      ));
-
-      lastMatchEnd = match.end;
-    }
-
-    // Add remaining text
-    if (lastMatchEnd < text.length) {
-      children.add(TextSpan(
-        text: text.substring(lastMatchEnd),
-        style: const TextStyle(color: Colors.white),
-      ));
-    }
-
-    return SelectableText.rich(
-      TextSpan(children: children),
-      style: const TextStyle(
-        fontSize: 15,
-        height: 1.5,
-        fontWeight: FontWeight.w400,
-      ),
-    );
-  }
-
   void _showAddNewsDialog() {
     final contentController = TextEditingController();
     String selectedCategory =
         _tabController.index == 0 ? 'AppNews' : 'GlobalNews';
     XFile? selectedImage;
+    Uint8List? imageBytes;
 
     showDialog(
       context: context,
@@ -487,7 +450,11 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
                     final image =
                         await _picker.pickImage(source: ImageSource.gallery);
                     if (image != null) {
-                      setDialogState(() => selectedImage = image);
+                      final bytes = await image.readAsBytes();
+                      setDialogState(() {
+                        selectedImage = image;
+                        imageBytes = bytes;
+                      });
                     }
                   },
                   child: Container(
@@ -498,11 +465,10 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: Colors.white10),
                     ),
-                    child: selectedImage != null
+                    child: imageBytes != null
                         ? ClipRRect(
                             borderRadius: BorderRadius.circular(12),
-                            child: Image.file(File(selectedImage!.path),
-                                fit: BoxFit.cover),
+                            child: Image.memory(imageBytes!, fit: BoxFit.cover),
                           )
                         : const Column(
                             mainAxisAlignment: MainAxisAlignment.center,

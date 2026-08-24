@@ -4,6 +4,9 @@ import '../../core/theme/app_colors.dart';
 import '../../core/models/stock_item.dart';
 import '../market_movers/stock_detail_screen.dart';
 import 'watchlist_provider.dart';
+// --- Preview ---
+import '../../core/widgets/preview_wrapper.dart';
+import '../../core/preview/mock_providers.dart';
 
 class WatchlistScreen extends ConsumerWidget {
   const WatchlistScreen({super.key});
@@ -142,4 +145,13 @@ class WatchlistScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+void main() {
+  runApp(
+    PreviewWrapper(
+      overrides: MockProviders.common,
+      child: const WatchlistScreen(),
+    ),
+  );
 }

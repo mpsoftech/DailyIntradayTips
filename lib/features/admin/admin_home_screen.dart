@@ -6,6 +6,9 @@ import '../../core/providers/admin_providers.dart';
 import 'membership_requests_screen.dart';
 import 'user_management_screen.dart';
 import 'ipo_management_screen.dart';
+// --- Preview ---
+import '../../core/widgets/preview_wrapper.dart';
+import '../../core/preview/mock_providers.dart';
 
 class AdminHomeScreen extends ConsumerStatefulWidget {
   const AdminHomeScreen({super.key});
@@ -150,4 +153,13 @@ class _AdminHomeScreenState extends ConsumerState<AdminHomeScreen> {
       ),
     );
   }
+}
+
+void main() {
+  runApp(
+    PreviewWrapper(
+      overrides: MockProviders.common,
+      child: const AdminHomeScreen(),
+    ),
+  );
 }

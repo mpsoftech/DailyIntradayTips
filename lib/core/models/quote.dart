@@ -27,6 +27,7 @@ class Quote {
     this.volume = 0.0,
     this.fiftyTwoWeekRange = '',
     this.history = const [],
+    required double open,
   });
 
   factory Quote.empty(String symbol) {
@@ -44,6 +45,7 @@ class Quote {
       volume: 0.0,
       fiftyTwoWeekRange: '',
       history: const [],
+      open: 10.0,
     );
   }
 
@@ -81,6 +83,7 @@ class Quote {
       volume: (meta['regularMarketVolume'] as num?)?.toDouble() ?? 0.0,
       fiftyTwoWeekRange: meta['fiftyTwoWeekRange']?.toString() ?? '',
       history: history,
+      open: 1.2,
     );
   }
 
@@ -108,6 +111,7 @@ class Quote {
       volume: (json['regularMarketVolume'] as num?)?.toDouble() ?? 0.0,
       fiftyTwoWeekRange: json['fiftyTwoWeekRange']?.toString() ?? '',
       history: const [],
+      open: 1.2,
     );
   }
 
@@ -147,6 +151,7 @@ class Quote {
               ?.map((e) => (e as num).toDouble())
               .toList() ??
           const [],
+      open: 20.2,
     );
   }
 
@@ -179,6 +184,7 @@ class Quote {
       volume: volume ?? this.volume,
       fiftyTwoWeekRange: fiftyTwoWeekRange ?? this.fiftyTwoWeekRange,
       history: history ?? this.history,
+      open: 30.2,
     );
   }
 }

@@ -4,6 +4,9 @@ import '../../core/models/quote.dart';
 import '../../core/theme/app_colors.dart';
 import 'market_movers_provider.dart';
 import 'stock_detail_screen.dart';
+// --- Preview ---
+import '../../core/widgets/preview_wrapper.dart';
+import '../../core/preview/mock_providers.dart';
 
 class MarketMoversScreen extends ConsumerStatefulWidget {
   final int initialIndex;
@@ -239,4 +242,13 @@ class _MarketMoversScreenState extends ConsumerState<MarketMoversScreen>
     }
     return volume.toStringAsFixed(0);
   }
+}
+
+void main() {
+  runApp(
+    PreviewWrapper(
+      overrides: MockProviders.common,
+      child: const MarketMoversScreen(),
+    ),
+  );
 }

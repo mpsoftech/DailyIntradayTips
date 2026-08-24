@@ -1,3 +1,9 @@
-- [x] Implement `_viewImage` helper in `NotificationsScreen`
-- [x] Add `GestureDetector` to news card images to trigger full view
-- [x] Verify functionality
+- [x] Update `NotificationService` to handle notification clicks
+    - [x] Add `clickStream`
+    - [x] Initialize `onDidReceiveNotificationResponse` for local notifications
+    - [x] Update `_showLocalNotification` to include payload
+    - [x] Handle background messages via `onMessageOpenedApp`
+- [x] Implement notification navigation logic in `HomeShell`
+    - [x] Listen to `clickStream` in `initState`
+    - [x] Implement conditional navigation (IPO -> Tab, Nifty -> Screen)
+- [x] Verify changes

@@ -1,26 +1,29 @@
-# Walkthrough - Full Image View in Notifications
+# Walkthrough - Conditional Notification Navigation
 
-I have implemented the ability to view images in full screen within the `NotificationsScreen`.
+I have implemented a dynamic navigation system that opens specific screens based on the content of the notification clicked by the user.
 
 ## Changes
 
-### 1. Added `_viewImage` Method
-Implemented a new private method `_viewImage` in `_NotificationsScreenState` that:
-- Opens a full-screen `Dialog`.
-- Uses `InteractiveViewer` to allow users to zoom and pan the image.
-- Includes a close button for easy navigation back to the news list.
+### 1. Enhanced Notification Service
+In [notification_service.dart](file:///Users/mpcreative/development/DailyIntradayTips/lib/core/services/notification_service.dart), I added:
+- **Click Stream**: A stream that emits the notification payload whenever a user taps on a notification (foreground, background, or terminated).
+- **Termination Support**: Added `getInitialMessage` handling to ensure notifications that open a closed app are still processed.
+- **Payload Encoding**: Local notifications now encode their title, body, and data into a JSON string to ensure full context is available on tap.
 
-### 2. Enabled Tap on News Images
-Modified `_buildNewsCard` in [notifications_screen.dart](file:///Users/mpcreative/development/DailyIntradayTips/lib/features/notifications/notifications_screen.dart) to wrap news images with a `GestureDetector`.
-- Tapping the image now opens the full-screen view.
-- Tapping other parts of the card still triggers external URL launches (if available).
+### 2. Intelligent Navigation in Home Shell
+In [home_shell.dart](file:///Users/mpcreative/development/DailyIntradayTips/lib/features/home/home_shell.dart), I implemented:
+- **Click Listener**: The app now listens for notification clicks as soon as the main shell is loaded.
+- **Content-Based Routing**:
+    - **IPO Notifications**: Automatically switches the bottom navigation to the **IPO** tab.
+    - **F&O / Special Tips Notifications**: Automatically pushes the **Nifty Tips Screen** onto the navigation stack.
+- **Cold Start Support**: Added a check for "pending" notification data that might have been received while the app was starting up.
 
-## Verification Results
+## Verification Plan
 
 ### Manual Verification
-- **Full View**: Tapping an image in either "App News" or "Global News" opens the full-screen viewer.
-- **Interactivity**: The image can be zoomed in/out using pinch gestures.
-- **Navigation**: The close button successfully dismisses the full-screen view.
-- **Regression**: External links in news cards continue to work when tapping the card content (non-image areas).
+1.  **F&O Notification**: Click a notification with "F&O Tip" in the title/body. The app should open the **Nifty Tips** screen.
+2.  **IPO Notification**: Click a notification with "IPO" in the title/body. The app should switch to the **IPO** tab.
+3.  **Background/Terminated**: Verify that these navigations work even if the app was closed when the notification was clicked.
 
-render_diffs(file:///Users/mpcreative/development/DailyIntradayTips/lib/features/notifications/notifications_screen.dart)
+render_diffs(file:///Users/mpcreative/development/DailyIntradayTips/lib/core/services/notification_service.dart)
+render_diffs(file:///Users/mpcreative/development/DailyIntradayTips/lib/features/home/home_shell.dart)

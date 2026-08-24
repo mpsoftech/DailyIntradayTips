@@ -9,6 +9,8 @@ import '../../core/config/env_config.dart';
 import '../../core/network/api_client.dart';
 import '../../core/router/auth_state.dart';
 import '../../core/theme/app_colors.dart';
+// --- Preview ---
+import '../../core/widgets/preview_wrapper.dart';
 
 /// Updated OtpScreen to match the provided UI design and handle real Firebase Auth.
 class OtpScreen extends ConsumerStatefulWidget {
@@ -329,4 +331,16 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       ),
     );
   }
+}
+
+void main() {
+  runApp(
+    const PreviewWrapper(
+      child: OtpScreen(
+        phoneNumber: '+919876543210',
+        name: 'John Doe',
+        verificationId: 'mock_id',
+      ),
+    ),
+  );
 }

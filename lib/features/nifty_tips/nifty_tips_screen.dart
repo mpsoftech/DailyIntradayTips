@@ -1,5 +1,6 @@
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_linkify/flutter_linkify.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:image_picker/image_picker.dart';
@@ -13,6 +14,10 @@ import '../../core/models/trust_box_item.dart';
 import '../../core/providers/notification_providers.dart';
 import '../../core/widgets/banner_ad_widget.dart';
 import '../profile/profile_provider.dart';
+
+// --- Preview ---
+import '../../core/widgets/preview_wrapper.dart';
+import '../../core/preview/mock_providers.dart';
 
 class NiftyTipsScreen extends ConsumerStatefulWidget {
   const NiftyTipsScreen({super.key});
@@ -55,7 +60,7 @@ class _TipsScreenState extends ConsumerState<NiftyTipsScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Nifty Tips',
+            const Text('F&O Tips',
                 style: TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.bold,
@@ -274,10 +279,18 @@ class _TipsScreenState extends ConsumerState<NiftyTipsScreen> {
                     children: [
                       Padding(
                         padding: const EdgeInsets.only(bottom: 2),
-                        child: Text(
-                          item.message,
+                        child: Linkify(
+                          onOpen: (link) async {
+                            final uri = Uri.tryParse(link.url);
+                            if (uri != null && await canLaunchUrl(uri)) {
+                              await launchUrl(uri,
+                                  mode: LaunchMode.externalApplication);
+                            }
+                          },
+                          text: item.message,
                           style: const TextStyle(
                               color: Colors.white, fontSize: 14.5, height: 1.3),
+                          linkStyle: const TextStyle(color: Colors.blue),
                         ),
                       ),
                       Padding(
@@ -595,4 +608,12 @@ class _TipsScreenState extends ConsumerState<NiftyTipsScreen> {
       ),
     );
   }
+}
+
+void main() {
+  runApp(
+    const PreviewWrapper(
+      child: NiftyTipsScreen(),
+    ),
+  );
 }

@@ -332,18 +332,74 @@ exports.razorpaywebhook = onRequest(async (req, res) => {
   if (event.event === "payment.captured") {
     const payment = event.payload.payment.entity;
     const orderId = payment.order_id;
+
     if (orderId) {
-      const order = await razorpay.orders.fetch(orderId);
-      const {userId, plan, days, root} = order.notes;
-      if (userId && root) {
-        const expiryDate = new Date();
-        expiryDate.setDate(expiryDate.getDate() + parseInt(days || 30));
-        const timestamp = admin.firestore.Timestamp.fromDate(expiryDate);
-        await admin.firestore().doc(`${root}/Data/Users/${userId}`).set({
-          status: "premium",
-          plan: plan || "gold",
-          expiryDate: timestamp,
-        }, {merge: true});
+      // Standard flow: Payment attached to an order
+      try {
+        const order = await razorpay.orders.fetch(orderId);
+        const {userId, plan, days, root} = order.notes;
+        if (userId && root) {
+          const expiryDate = new Date();
+          expiryDate.setDate(expiryDate.getDate() + parseInt(days || 30));
+          const timestamp = admin.firestore.Timestamp.fromDate(expiryDate);
+          await admin.firestore().doc(`${root}/Data/Users/${userId}`).set({
+            status: "premium",
+            plan: plan || "gold",
+            expiryDate: timestamp,
+          }, {merge: true});
+        }
+      } catch (err) {
+        console.error("Error processing order payment:", err.message);
+      }
+    } else {
+      // Static Link flow: No order ID, search for user by phone (contact)
+      const contact = payment.contact;
+      if (contact) {
+        // Search across Live and Dev roots
+        const roots = ["Live", "Dev"];
+        const cleanPhone = contact.replace(/\D/g, "");
+
+        for (const root of roots) {
+          try {
+            const usersRef = admin.firestore().collection(`${root}/Data/Users`);
+            // Search for phone matching suffix (to handle +91 etc)
+            const snapshot = await usersRef
+                .where("phone", ">=", cleanPhone.slice(-10))
+                .limit(20)
+                .get();
+
+            const userDoc = snapshot.docs.find((doc) => {
+              const p = doc.data().phone || "";
+              return p.replace(/\D/g, "").endsWith(cleanPhone.slice(-10));
+            });
+
+            if (userDoc) {
+              const userData = userDoc.data();
+              const requestId = `auto_${payment.id}`;
+              const amount = (payment.amount / 100).toFixed(0);
+
+              // Create automatic membership request
+              await admin.firestore()
+                  .doc(`${root}/Data/MembershipRequests/${requestId}`)
+                  .set({
+                    id: requestId,
+                    uid: userDoc.id,
+                    userName: userData.name || "User",
+                    phone: userData.phone || contact,
+                    planName: amount >= 2000 ? "Platinum" : "Gold",
+                    price: `₹${amount}`,
+                    status: "pending", // Keep pending for admin to confirm
+                    imageUrl: "razorpay_verified",
+                    paymentId: payment.id,
+                    timestamp: admin.firestore.FieldValue.serverTimestamp(),
+                  });
+              console.log(`Auto request created for user ${userDoc.id} in ${root}`);
+              break; // Found and processed
+            }
+          } catch (err) {
+            console.error(`Error searching user in ${root}:`, err.message);
+          }
+        }
       }
     }
   }

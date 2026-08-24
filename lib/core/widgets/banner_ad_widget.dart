@@ -1,4 +1,4 @@
-import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
@@ -19,14 +19,20 @@ class _BannerAdWidgetState extends State<BannerAdWidget> {
   bool _isLoaded = false;
 
   // Use Test Ad Unit IDs
-  final String _adUnitId = Platform.isAndroid
-      ? 'ca-app-pub-4134787945289593/6310476144'
-      : 'ca-app-pub-3940256099942544/2934735716';
+  String get _adUnitId {
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      return 'ca-app-pub-4134787945289593/6310476144';
+    } else {
+      return 'ca-app-pub-3940256099942544/2934735716';
+    }
+  }
 
   @override
   void initState() {
     super.initState();
-    _loadAd();
+    if (!kIsWeb) {
+      _loadAd();
+    }
   }
 
   void _loadAd() {
@@ -57,6 +63,8 @@ class _BannerAdWidgetState extends State<BannerAdWidget> {
 
   @override
   Widget build(BuildContext context) {
+    if (kIsWeb) return const SizedBox.shrink();
+
     if (_isLoaded && _bannerAd != null) {
       return Align(
         alignment: Alignment.bottomCenter,

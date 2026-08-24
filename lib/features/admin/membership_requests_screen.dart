@@ -180,28 +180,62 @@ class MembershipRequestsScreen extends StatelessWidget {
           if (request.paymentScreenshot != null &&
               request.paymentScreenshot!.isNotEmpty) ...[
             const SizedBox(height: 16),
-            GestureDetector(
-              onTap: () => _showFullImage(context, request.paymentScreenshot!),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: CachedNetworkImage(
-                  imageUrl: request.paymentScreenshot!,
-                  height: 150,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  placeholder: (context, url) => Container(
+            if (request.paymentScreenshot == 'razorpay_verified')
+              Container(
+                height: 100,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: AppColors.neonBlue.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                      color: AppColors.neonBlue.withValues(alpha: 0.3)),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.verified_user_rounded,
+                        color: AppColors.neonBlue, size: 32),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Payment Verified by Razorpay',
+                      style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13),
+                    ),
+                    Text(
+                      'Ref: ${request.id.replaceFirst('auto_', '')}',
+                      style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.5),
+                          fontSize: 11),
+                    ),
+                  ],
+                ),
+              )
+            else
+              GestureDetector(
+                onTap: () =>
+                    _showFullImage(context, request.paymentScreenshot!),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: CachedNetworkImage(
+                    imageUrl: request.paymentScreenshot!,
                     height: 150,
-                    color: Colors.white.withOpacity(0.05),
-                    child: const Center(child: CircularProgressIndicator()),
-                  ),
-                  errorWidget: (context, url, error) => Container(
-                    height: 150,
-                    color: Colors.white.withOpacity(0.05),
-                    child: const Icon(Icons.error, color: Colors.red),
+                    width: double.infinity,
+                    fit: BoxFit.cover,
+                    placeholder: (context, url) => Container(
+                      height: 150,
+                      color: Colors.white.withOpacity(0.05),
+                      child: const Center(child: CircularProgressIndicator()),
+                    ),
+                    errorWidget: (context, url, error) => Container(
+                      height: 150,
+                      color: Colors.white.withOpacity(0.05),
+                      child: const Icon(Icons.error, color: Colors.red),
+                    ),
                   ),
                 ),
               ),
-            ),
           ],
           const SizedBox(height: 12),
           Row(

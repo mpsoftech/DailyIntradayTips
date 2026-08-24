@@ -1,7 +1,7 @@
 name: dit_flutter
 description: "Daily Intraday Tips (DIT)"
 publish_to: 'none'
-version: 1.9.0+151
+version: 1.9.1+158
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
@@ -77,6 +77,7 @@ dependencies:
   in_app_review: ^2.0.9
   app_settings: ^8.0.3
   image_picker: ^1.1.2
+  flutter_linkify: ^6.0.0
 
   cupertino_icons: ^1.0.8
   share_plus: ^13.3.0

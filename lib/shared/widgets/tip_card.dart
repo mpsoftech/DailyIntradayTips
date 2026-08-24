@@ -43,10 +43,11 @@ class TipCard extends StatelessWidget {
     final Color roiColor = isProfit ? AppColors.neonGreen : AppColors.neonRed;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+      padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: AppColors.bgDarkCard,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
       ),
       child: Column(
@@ -229,7 +230,7 @@ class TipCard extends StatelessWidget {
               Expanded(
                   child: _buildMetricCard('ENTRY', '₹${tip.buyPrice}',
                       Icons.trending_up_rounded, AppColors.neonBlue)),
-              const SizedBox(width: 4),
+              const SizedBox(width: 6),
               Expanded(
                   child: _buildMetricCard(
                       'TARGET',
@@ -237,11 +238,11 @@ class TipCard extends StatelessWidget {
                       Icons.track_changes_rounded,
                       AppColors.neonGreen,
                       isSuccess: tip.targetDone)),
-              const SizedBox(width: 4),
+              const SizedBox(width: 6),
               Expanded(
                   child: _buildMetricCard('SL', '₹${tip.stopLoss ?? '-'}',
                       Icons.shield_outlined, AppColors.neonGold)),
-              const SizedBox(width: 4),
+              const SizedBox(width: 6),
               Expanded(
                   child: _buildMetricCard('ROI', roiText,
                       Icons.pie_chart_outline_rounded, roiColor)),

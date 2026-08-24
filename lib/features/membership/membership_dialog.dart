@@ -6,6 +6,9 @@ import '../../core/network/api_client.dart';
 import '../../core/theme/app_colors.dart';
 import '../profile/profile_provider.dart';
 import 'payment_dialog.dart';
+// --- Preview ---
+import '../../core/widgets/preview_wrapper.dart';
+import '../../core/preview/mock_providers.dart';
 
 class MembershipDialog extends ConsumerWidget {
   const MembershipDialog({super.key});
@@ -398,4 +401,13 @@ class MembershipDialog extends ConsumerWidget {
       ),
     );
   }
+}
+
+void main() {
+  runApp(
+    PreviewWrapper(
+      overrides: MockProviders.common,
+      child: const MembershipDialog(),
+    ),
+  );
 }

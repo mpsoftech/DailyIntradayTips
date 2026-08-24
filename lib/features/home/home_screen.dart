@@ -23,6 +23,10 @@ import '../../core/router/auth_state.dart';
 import '../../core/providers/view_tracker_provider.dart';
 import '../../core/providers/notification_providers.dart';
 
+// --- Preview ---
+import '../../core/widgets/preview_wrapper.dart';
+import '../../core/preview/mock_providers.dart';
+
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
@@ -32,6 +36,7 @@ class HomeScreen extends ConsumerWidget {
     final authState = ref.watch(authControllerProvider);
     final isAdmin = authState.isAdmin;
     final userAsync = ref.watch(userProvider);
+    final unreadNiftyCount = ref.watch(unreadNiftyTipsCountProvider);
 
     // Check for App Review
     userAsync.whenData((user) {
@@ -81,38 +86,36 @@ class HomeScreen extends ConsumerWidget {
                   if (homeState.tips.isNotEmpty)
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
-                      child: IntrinsicHeight(
-                        child: Row(
-                          children: homeState.tips.take(2).map((tip) {
-                            final quote = homeState.quotes[tip.company];
-                            final isLast = tip == homeState.tips.take(2).last;
+                      child: Row(
+                        children: homeState.tips.take(2).map((tip) {
+                          final quote = homeState.quotes[tip.company];
+                          final isLast = tip == homeState.tips.take(2).last;
 
-                            // Track view
-                            WidgetsBinding.instance.addPostFrameCallback((_) {
-                              ref
-                                  .read(viewedTipsProvider.notifier)
-                                  .markAsViewed(tip.company);
-                            });
+                          // Track view
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            ref
+                                .read(viewedTipsProvider.notifier)
+                                .markAsViewed(tip.company);
+                          });
 
-                            return Padding(
-                              padding: EdgeInsets.only(right: isLast ? 0 : 14),
-                              child: SizedBox(
-                                width: MediaQuery.of(context).size.width * 0.9,
-                                child: _buildTopPickCard(
-                                  tip,
-                                  quote,
-                                  isAdmin: isAdmin,
-                                  onToggleTarget: (isDone) {
-                                    ref
-                                        .read(marketDataServiceProvider)
-                                        .updateTipTargetStatus(
-                                            tip.company, isDone);
-                                  },
-                                ),
+                          return Padding(
+                            padding: EdgeInsets.only(right: isLast ? 0 : 14),
+                            child: SizedBox(
+                              width: MediaQuery.of(context).size.width * 0.9,
+                              child: _buildTopPickCard(
+                                tip,
+                                quote,
+                                isAdmin: isAdmin,
+                                onToggleTarget: (isDone) {
+                                  ref
+                                      .read(marketDataServiceProvider)
+                                      .updateTipTargetStatus(
+                                          tip.company, isDone);
+                                },
                               ),
-                            );
-                          }).toList(),
-                        ),
+                            ),
+                          );
+                        }).toList(),
                       ),
                     ),
                   const SizedBox(height: 24),
@@ -128,35 +131,110 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
 
-            // Notification FAB
+            // Floating Buttons Group
             Positioned(
               bottom: 24,
               right: 16,
-              child: GestureDetector(
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                      builder: (context) => const NotificationsScreen()),
-                ),
-                child: Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                      color: AppColors.bgDark,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: AppColors.neonGold, width: 1.5),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.neonGold.withValues(alpha: 0.2),
-                          blurRadius: 10,
-                        )
-                      ]),
-                  child: const Icon(Icons.notifications_none_rounded,
-                      color: AppColors.neonGold, size: 28),
-                ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  // F&O Call Button
+                  _buildFAB(
+                    icon: Icons.auto_graph_rounded,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (context) => const NiftyTipsScreen()),
+                    ),
+                    badgeCount: unreadNiftyCount,
+                    label: 'F&O',
+                  ),
+                  const SizedBox(height: 16),
+                  // Notification Button
+                  _buildFAB(
+                    icon: Icons.notifications_none_rounded,
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (context) => const NotificationsScreen()),
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildFAB({
+    required IconData icon,
+    required VoidCallback onTap,
+    int badgeCount = 0,
+    String? label,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                    color: AppColors.bgDark,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppColors.neonGold, width: 1.5),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.neonGold.withValues(alpha: 0.2),
+                        blurRadius: 10,
+                      )
+                    ]),
+                child: Icon(icon, color: AppColors.neonGold, size: 28),
+              ),
+              if (badgeCount > 0)
+                Positioned(
+                  top: -2,
+                  right: -2,
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: const BoxDecoration(
+                      color: AppColors.red,
+                      shape: BoxShape.circle,
+                    ),
+                    constraints: const BoxConstraints(
+                      minWidth: 18,
+                      minHeight: 18,
+                    ),
+                    child: Text(
+                      '$badgeCount',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          if (label != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              label,
+              style: const TextStyle(
+                color: AppColors.neonGold,
+                fontSize: 10,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -277,6 +355,7 @@ class HomeScreen extends ConsumerWidget {
         children: [
           Expanded(
             child: Column(
+              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
@@ -391,6 +470,7 @@ class HomeScreen extends ConsumerWidget {
           border: Border.all(color: Colors.white.withValues(alpha: 0.05)),
         ),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(title,
@@ -548,6 +628,7 @@ class HomeScreen extends ConsumerWidget {
         alignment: Alignment.center,
         children: [
           Column(
+            mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               Icon(icon, color: color, size: 24),
@@ -586,4 +667,13 @@ class HomeScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+void main() {
+  runApp(
+    PreviewWrapper(
+      overrides: MockProviders.common,
+      child: const HomeScreen(),
+    ),
+  );
 }

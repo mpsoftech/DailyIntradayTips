@@ -3,6 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/models/quote.dart';
 import '../../core/theme/app_colors.dart';
 import '../watchlist/watchlist_provider.dart';
+// --- Preview ---
+import '../../core/widgets/preview_wrapper.dart';
+import '../../core/preview/mock_providers.dart';
+import '../../core/preview/mock_data.dart';
 
 class StockDetailScreen extends ConsumerWidget {
   final String symbol;
@@ -288,4 +292,18 @@ class StockDetailScreen extends ConsumerWidget {
     if (val >= 1000) return '${(val / 1000).toStringAsFixed(1)} K';
     return val.toStringAsFixed(0);
   }
+}
+
+void main() {
+  runApp(
+    PreviewWrapper(
+      overrides: MockProviders.common,
+      child: StockDetailScreen(
+        symbol: 'RELIANCE',
+        price: '2550.00',
+        change: '+2.00%',
+        quote: MockData.quote,
+      ),
+    ),
+  );
 }

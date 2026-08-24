@@ -5,6 +5,9 @@ import '../../core/models/stock_item.dart';
 import '../market_movers/stock_detail_screen.dart';
 import '../watchlist/watchlist_provider.dart';
 import 'search_provider.dart';
+// --- Preview ---
+import '../../core/widgets/preview_wrapper.dart';
+import '../../core/preview/mock_providers.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
@@ -248,4 +251,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       ),
     );
   }
+}
+
+void main() {
+  runApp(
+    PreviewWrapper(
+      overrides: MockProviders.common,
+      child: const SearchScreen(),
+    ),
+  );
 }

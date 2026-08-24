@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter/foundation.dart';
@@ -12,6 +13,16 @@ class NotificationService {
 
   final _messageController = StreamController<RemoteMessage>.broadcast();
   Stream<RemoteMessage> get messageStream => _messageController.stream;
+
+  final _clickController = StreamController<Map<String, dynamic>>.broadcast();
+  Stream<Map<String, dynamic>> get clickStream => _clickController.stream;
+
+  Map<String, dynamic>? _pendingClickData;
+  Map<String, dynamic>? get pendingClickData {
+    final data = _pendingClickData;
+    _pendingClickData = null; // Clear after reading
+    return data;
+  }
 
   Future<void> init() async {
     if (kIsWeb) return;
@@ -42,7 +53,19 @@ class NotificationService {
         iOS: iosSettings,
       );
 
-      await _localNotifications.initialize(settings: initSettings);
+      await _localNotifications.initialize(
+        settings: initSettings,
+        onDidReceiveNotificationResponse: (NotificationResponse response) {
+          if (response.payload != null) {
+            try {
+              final Map<String, dynamic> data = jsonDecode(response.payload!);
+              _clickController.add(data);
+            } catch (e) {
+              if (kDebugMode) print('Error parsing notification payload: $e');
+            }
+          }
+        },
+      );
 
       // 4. Listen for Foreground Messages
       FirebaseMessaging.onMessage.listen((RemoteMessage message) {
@@ -55,8 +78,26 @@ class NotificationService {
 
       // Also listen for background messages when app is opened from notification
       FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-        _messageController.add(message);
+        final Map<String, dynamic> clickData = {
+          'title': message.notification?.title,
+          'body': message.notification?.body,
+          ...message.data,
+        };
+        _clickController.add(clickData);
       });
+
+      // Handle terminated state notification click
+      RemoteMessage? initialMessage =
+          await FirebaseMessaging.instance.getInitialMessage();
+      if (initialMessage != null) {
+        final Map<String, dynamic> clickData = {
+          'title': initialMessage.notification?.title,
+          'body': initialMessage.notification?.body,
+          ...initialMessage.data,
+        };
+        _pendingClickData = clickData;
+        _clickController.add(clickData);
+      }
     }
   }
 
@@ -74,11 +115,18 @@ class NotificationService {
       iOS: DarwinNotificationDetails(),
     );
 
+    final payload = jsonEncode({
+      'title': message.notification?.title,
+      'body': message.notification?.body,
+      ...message.data,
+    });
+
     await _localNotifications.show(
       id: message.hashCode,
       title: message.notification?.title,
       body: message.notification?.body,
       notificationDetails: details,
+      payload: payload,
     );
   }
 

@@ -6,6 +6,9 @@ import '../../core/theme/app_colors.dart';
 import '../profile/profile_provider.dart';
 import 'membership_provider.dart';
 import 'payment_dialog.dart';
+// --- Preview ---
+import '../../core/widgets/preview_wrapper.dart';
+import '../../core/preview/mock_providers.dart';
 
 class MembershipScreen extends ConsumerStatefulWidget {
   const MembershipScreen({super.key});
@@ -562,4 +565,13 @@ class _MembershipScreenState extends ConsumerState<MembershipScreen> {
       ],
     );
   }
+}
+
+void main() {
+  runApp(
+    PreviewWrapper(
+      overrides: MockProviders.common,
+      child: const MembershipScreen(),
+    ),
+  );
 }

@@ -6,6 +6,9 @@ import '../../core/theme/app_colors.dart';
 import '../../core/services/ad_service.dart';
 import '../profile/profile_provider.dart';
 import 'reward_provider.dart';
+// --- Preview ---
+import '../../core/widgets/preview_wrapper.dart';
+import '../../core/preview/mock_providers.dart';
 
 class RewardScreen extends ConsumerStatefulWidget {
   const RewardScreen({super.key});
@@ -444,6 +447,15 @@ class _RewardScreenState extends ConsumerState<RewardScreen>
       ),
     );
   }
+}
+
+void main() {
+  runApp(
+    PreviewWrapper(
+      overrides: MockProviders.common,
+      child: const RewardScreen(),
+    ),
+  );
 }
 
 class _SpinWheelPainter extends CustomPainter {

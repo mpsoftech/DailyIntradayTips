@@ -1,0 +1,4 @@
+- [x] Remove `IntrinsicHeight` from horizontal tips in `HomeScreen`
+- [x] Add sub-pixel overflow protection to `TipCard`
+- [x] Fix potential `BottomNavigationBar` vertical shifting in `HomeShell`
+- [x] Optimize card columns for sub-pixel safety

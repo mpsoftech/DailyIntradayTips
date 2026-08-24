@@ -5,6 +5,9 @@ import '../../core/theme/app_colors.dart';
 import '../../core/models/ipo_item.dart';
 import 'ipo_detail_screen.dart';
 import 'ipo_provider.dart';
+// --- Preview ---
+import '../../core/widgets/preview_wrapper.dart';
+import '../../core/preview/mock_providers.dart';
 
 class IpoScreen extends ConsumerStatefulWidget {
   const IpoScreen({super.key});
@@ -541,6 +544,15 @@ class _IpoScreenState extends ConsumerState<IpoScreen> {
         return Colors.white;
     }
   }
+}
+
+void main() {
+  runApp(
+    PreviewWrapper(
+      overrides: MockProviders.common,
+      child: const IpoScreen(),
+    ),
+  );
 }
 
 class _HowWeCalculateFooter extends StatefulWidget {

@@ -17,6 +17,9 @@ import '../../core/utils/date_utils.dart';
 import '../../shared/widgets/tip_card.dart';
 import '../search/search_provider.dart';
 import '../../core/models/stock_item.dart';
+// --- Preview ---
+import '../../core/widgets/preview_wrapper.dart';
+import '../../core/preview/mock_providers.dart';
 
 class TipsScreen extends ConsumerStatefulWidget {
   const TipsScreen({super.key});
@@ -645,4 +648,13 @@ class _TipsScreenState extends ConsumerState<TipsScreen> {
       onDelete: () => _confirmDelete(context, tip.company),
     );
   }
+}
+
+void main() {
+  runApp(
+    PreviewWrapper(
+      overrides: MockProviders.common,
+      child: const TipsScreen(),
+    ),
+  );
 }
