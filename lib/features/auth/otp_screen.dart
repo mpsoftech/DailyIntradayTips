@@ -53,27 +53,31 @@ class _OtpScreenState extends ConsumerState<OtpScreen> {
       if (user != null) {
         // 3. Save/Update User in Firestore
         final userDoc = ApiClient.instance.collection('Users').doc(user.uid);
+        final docSnapshot = await userDoc.get();
+        final userData = docSnapshot.data() as Map<String, dynamic>?;
         final isAdmin = EnvConfig.adminNumbers.contains(widget.phoneNumber);
 
-        final docSnapshot = await userDoc.get();
-
-        if (!docSnapshot.exists) {
-          // First time login - Save user data
+        if (!docSnapshot.exists ||
+            userData == null ||
+            userData['name'] == null) {
+          // First time login OR fixing a corrupted "phantom" document
           await userDoc.set({
             'uid': user.uid,
             'name': widget.name,
             'phone': widget.phoneNumber,
-            'createdAt': FieldValue.serverTimestamp(),
-            'status': isAdmin ? 'admin' : 'user',
-            'plan': isAdmin ? 'premium' : 'free',
-            'coins': 0,
-            'accuracy': '95%',
-            'picksFollowed': 0,
-          });
+            'createdAt': userData?['createdAt'] ?? FieldValue.serverTimestamp(),
+            'lastLogin': FieldValue.serverTimestamp(),
+            'status': isAdmin ? 'admin' : (userData?['status'] ?? 'user'),
+            'plan': isAdmin ? 'premium' : (userData?['plan'] ?? 'free'),
+            'coins': userData?['coins'] ?? 0,
+            'accuracy': userData?['accuracy'] ?? '95%',
+            'picksFollowed': userData?['picksFollowed'] ?? 0,
+          }, SetOptions(merge: true));
         } else {
-          // Returning user - Update last login and ensure admin status if applicable
+          // Returning user with healthy profile - Update last login and ensure admin status
           final Map<String, dynamic> updates = {
             'lastLogin': FieldValue.serverTimestamp(),
+            'uid': user.uid, // Keep UID updated
           };
 
           if (isAdmin) {

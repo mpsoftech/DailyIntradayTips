@@ -1,0 +1,6 @@
+- [x] Implement `_isActiveToday` helper method
+- [x] Create `_buildStatsHeader` widget
+- [x] Integrate stats header into `UserManagementScreen` body
+- [x] Update user card UI to use daily activity logic
+- [x] Update search filtering for 'active' keyword
+- [x] Verify changes

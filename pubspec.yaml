@@ -1,7 +1,7 @@
 name: dit_flutter
 description: "Daily Intraday Tips (DIT)"
 publish_to: 'none'
-version: 1.9.1+158
+version: 1.9.2+159
 
 environment:
   sdk: '>=3.4.0 <4.0.0'
@@ -58,7 +58,7 @@ dependencies:
 
   # In-app purchase
   in_app_purchase: ^3.2.0
-  razorpay_flutter: ^1.4.5
+  # razorpay_flutter: ^1.4.5
 
   # Push notifications (local)
   flutter_local_notifications: ^22.2.0

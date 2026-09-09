@@ -139,17 +139,17 @@ class HomeScreen extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   // F&O Call Button
-                  _buildFAB(
-                    icon: Icons.auto_graph_rounded,
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                          builder: (context) => const NiftyTipsScreen()),
-                    ),
-                    badgeCount: unreadNiftyCount,
-                    label: 'F&O',
-                  ),
-                  const SizedBox(height: 16),
+                  // _buildFAB(
+                  //   icon: Icons.auto_graph_rounded,
+                  //   onTap: () => Navigator.push(
+                  //     context,
+                  //     MaterialPageRoute(
+                  //         builder: (context) => const NiftyTipsScreen()),
+                  //   ),
+                  //   badgeCount: unreadNiftyCount,
+                  //   label: 'F&O',
+                  // ),
+                  // const SizedBox(height: 16),
                   // Notification Button
                   _buildFAB(
                     icon: Icons.notifications_none_rounded,

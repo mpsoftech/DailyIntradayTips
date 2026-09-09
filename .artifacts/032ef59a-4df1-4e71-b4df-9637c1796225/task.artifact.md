@@ -1,0 +1,3 @@
+- [x] Fix phantom document creation in `ApiClient.updateUserLastActive`
+- [x] Improve user initialization logic in `OtpScreen`
+- [x] Verify fix by reviewing code logic

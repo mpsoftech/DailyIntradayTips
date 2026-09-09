@@ -61,7 +61,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   static const _screens = [
     HomeScreen(),
-    IpoScreen(),
+    NiftyTipsScreen(),
     TrustBoxScreen(),
     MembershipScreen(),
     ProfileScreen(),
@@ -107,7 +107,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                 isLabelVisible: unreadTips > 0,
                 child: const Icon(Icons.lightbulb_outline_rounded),
               ),
-              label: 'Ipo',
+              label: 'F&O',
             ),
             const BottomNavigationBarItem(
               icon: Icon(Icons.shield_outlined),

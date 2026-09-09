@@ -184,35 +184,6 @@ class _PaymentDialogState extends ConsumerState<PaymentDialog> {
             ),
             const SizedBox(height: 14),
 
-            if (widget.planName.toUpperCase() == 'GOLD') ...[
-              ElevatedButton.icon(
-                onPressed: _launchPaymentLink,
-                icon: const Icon(Icons.link),
-                label: const Text('Pay via Razorpay Link'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.neonBlue,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size(double.infinity, 50),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Row(
-                children: [
-                  Expanded(child: Divider(color: Colors.white10)),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 16),
-                    child: Text('OR',
-                        style: TextStyle(color: Colors.white24, fontSize: 12)),
-                  ),
-                  Expanded(child: Divider(color: Colors.white10)),
-                ],
-              ),
-              const SizedBox(height: 16),
-            ],
-
             // QR Code Section
             Container(
               padding: const EdgeInsets.all(16),

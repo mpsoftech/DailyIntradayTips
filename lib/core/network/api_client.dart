@@ -182,9 +182,16 @@ class ApiClient {
   }
 
   Future<void> updateUserLastActive(String uid) async {
-    await collection('Users').doc(uid).set({
-      'lastActive': FieldValue.serverTimestamp(),
-    }, SetOptions(merge: true));
+    try {
+      await collection('Users').doc(uid).update({
+        'lastActive': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      // If document doesn't exist, we don't want to create a partial one.
+      // This is expected for users who haven't finished the onboarding/login flow.
+      print(
+          'Note: Could not update lastActive for user $uid (doc may not exist yet)');
+    }
   }
 
   Future<void> deleteUser(String uid) async {

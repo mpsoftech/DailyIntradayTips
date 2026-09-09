@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/models/user_model.dart';
 import '../../core/network/api_client.dart';
 import '../../core/theme/app_colors.dart';
@@ -45,13 +47,17 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                 final allUsers =
                     snapshot.data!.map((e) => UserModel.fromJson(e)).toList();
 
+                final totalUsers = allUsers.length;
+                final activeTodayCount =
+                    allUsers.where((u) => _isActiveToday(u.lastActive)).length;
+
                 final filteredUsers = allUsers.where((user) {
                   final query = _searchQuery.toLowerCase();
                   final isNameMatch = user.name.toLowerCase().contains(query);
                   final isPhoneMatch = user.phone.contains(query);
                   final isUidMatch = user.uid.toLowerCase().contains(query);
                   final isActiveMatch =
-                      query == 'active' && _isWeeklyActive(user.lastActive);
+                      query == 'active' && _isActiveToday(user.lastActive);
 
                   return isNameMatch ||
                       isPhoneMatch ||
@@ -59,18 +65,25 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                       isActiveMatch;
                 }).toList();
 
-                if (filteredUsers.isEmpty) {
-                  return const Center(
-                      child: Text('No users found',
-                          style: TextStyle(color: AppColors.textSecondary)));
-                }
-
-                return ListView.separated(
-                  padding: const EdgeInsets.all(16),
-                  itemCount: filteredUsers.length,
-                  separatorBuilder: (_, __) => const SizedBox(height: 12),
-                  itemBuilder: (context, index) =>
-                      _buildUserCard(filteredUsers[index]),
+                return Column(
+                  children: [
+                    _buildStatsHeader(totalUsers, activeTodayCount),
+                    Expanded(
+                      child: filteredUsers.isEmpty
+                          ? const Center(
+                              child: Text('No users found',
+                                  style: TextStyle(
+                                      color: AppColors.textSecondary)))
+                          : ListView.separated(
+                              padding: const EdgeInsets.all(16),
+                              itemCount: filteredUsers.length,
+                              separatorBuilder: (_, __) =>
+                                  const SizedBox(height: 12),
+                              itemBuilder: (context, index) =>
+                                  _buildUserCard(filteredUsers[index]),
+                            ),
+                    ),
+                  ],
                 );
               },
             ),
@@ -114,7 +127,7 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
 
   Widget _buildUserCard(UserModel user) {
     final bool isPremium = user.isPremium;
-    final bool isActive = _isWeeklyActive(user.lastActive);
+    final bool isActive = _isActiveToday(user.lastActive);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -265,6 +278,51 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
                         borderRadius: BorderRadius.circular(12)),
                   ),
                 ),
+              ),
+              const SizedBox(width: 12),
+              IconButton(
+                icon: const FaIcon(
+                  FontAwesomeIcons.whatsapp,
+                  size: 24,
+                  color: Color(0xFF25D366),
+                ),
+                onPressed: () async {
+                  final cleanPhone = user.phone.replaceAll(RegExp(r'\D'), '');
+
+                  final whatsappNumber = cleanPhone.startsWith('91')
+                      ? cleanPhone
+                      : '91$cleanPhone';
+
+                  final whatsappUrl =
+                      Uri.parse('https://wa.me/$whatsappNumber');
+
+                  try {
+                    final canLaunch = await canLaunchUrl(whatsappUrl);
+
+                    if (!mounted) return;
+
+                    if (canLaunch) {
+                      await launchUrl(
+                        whatsappUrl,
+                        mode: LaunchMode.externalApplication,
+                      );
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Could not launch WhatsApp'),
+                        ),
+                      );
+                    }
+                  } catch (e) {
+                    if (!mounted) return;
+
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Could not launch WhatsApp'),
+                      ),
+                    );
+                  }
+                },
               ),
               const SizedBox(width: 12),
               IconButton(
@@ -517,11 +575,69 @@ class _UserManagementScreenState extends State<UserManagementScreen> {
     );
   }
 
-  bool _isWeeklyActive(DateTime? lastActive) {
+  Widget _buildStatsHeader(int total, int active) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Row(
+        children: [
+          _buildStatCard('Total Users', '$total', Icons.people_outline,
+              AppColors.neonBlue),
+          const SizedBox(width: 12),
+          _buildStatCard('Active Today', '$active', Icons.bolt_rounded,
+              AppColors.neonGreen),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatCard(
+      String title, String value, IconData icon, Color color) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: AppColors.bgDarkCard,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: color.withValues(alpha: 0.1)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Icon(icon, color: color, size: 20),
+            ),
+            const SizedBox(width: 12),
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(value,
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold)),
+                  Text(title,
+                      style: const TextStyle(
+                          color: AppColors.textSecondary, fontSize: 10)),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  bool _isActiveToday(DateTime? lastActive) {
     if (lastActive == null) return false;
     final now = DateTime.now();
-    final difference = now.difference(lastActive).inDays;
-    return difference <= 7;
+    return lastActive.year == now.year &&
+        lastActive.month == now.month &&
+        lastActive.day == now.day;
   }
 
   String _formatLastActive(DateTime dateTime) {

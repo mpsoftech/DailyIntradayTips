@@ -53,10 +53,10 @@ class _TipsScreenState extends ConsumerState<NiftyTipsScreen> {
       appBar: AppBar(
         backgroundColor: AppColors.bgDarkCard,
         elevation: 1,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
-        ),
+        // leading: IconButton(
+        //   icon: const Icon(Icons.arrow_back, color: Colors.white),
+        //   onPressed: () => Navigator.pop(context),
+        // ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
